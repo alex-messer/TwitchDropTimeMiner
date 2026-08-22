@@ -17,7 +17,7 @@ import aiohttp
 from yarl import URL
 
 from translate import _
-from gui import GUIManager
+from gui import GUIManager, HeadlessGUIManager
 from channel import Channel, Stream
 from websocket import WebsocketPool
 from inventory import DropsCampaign
@@ -456,8 +456,12 @@ class Twitch:
         self._client_type: ClientInfo = ClientType.ANDROID_APP
         self._session: aiohttp.ClientSession | None = None
         self._auth_state: _AuthState = _AuthState(self)
-        # GUI
-        self.gui = GUIManager(self)
+        # GUI - headless is a launch flag (from args), never a persisted setting
+        self.gui: GUIManager | HeadlessGUIManager
+        if settings.headless:
+            self.gui = HeadlessGUIManager(self)
+        else:
+            self.gui = GUIManager(self)
         self.points_stats: dict[int, ChannelPointsStats] = {}
         # Storing and watching channels
         self.channels: OrderedDict[int, Channel] = OrderedDict()
