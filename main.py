@@ -31,7 +31,9 @@ if __name__ == "__main__":
     from version import __version__
     from exceptions import CaptchaRequired
     from utils import lock_file, resource_path, set_root_icon
-    from constants import LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, LOG_PATH, LOCK_PATH
+    from constants import (
+        LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH
+    )
 
     if TYPE_CHECKING:
         from _typeshed import SupportsWrite
@@ -49,6 +51,11 @@ if __name__ == "__main__":
     if sys.platform.startswith("linux") and "XMODIFIERS" not in os.environ:
         os.environ["XMODIFIERS"] = "@im=none"
 
+    # --headless can't be read via args.headless yet (parsing happens below, and the
+    # dummy Tk root used for the argparse error messagebox has to exist - or not - before
+    # that). A plain sys.argv scan is enough for this one early decision.
+    HEADLESS = "--headless" in sys.argv[1:]
+
     class Parser(argparse.ArgumentParser):
         def __init__(self, *args, **kwargs) -> None:
             super().__init__(*args, **kwargs)
@@ -62,7 +69,10 @@ if __name__ == "__main__":
             try:
                 super().exit(status, message)  # sys.exit(2)
             finally:
-                messagebox.showerror("Argument Parser Error", self._message.getvalue())
+                if HEADLESS:
+                    sys.stderr.write(self._message.getvalue())
+                else:
+                    messagebox.showerror("Argument Parser Error", self._message.getvalue())
 
     class ParsedArgs(argparse.Namespace):
         _verbose: int
@@ -71,6 +81,7 @@ if __name__ == "__main__":
         log: bool
         tray: bool
         dump: bool
+        headless: bool
 
         # TODO: replace int with union of literal values once typeshed updates
         @property
@@ -99,13 +110,14 @@ if __name__ == "__main__":
             return logging.NOTSET
 
     # handle input parameters
-    # NOTE: parser output is shown via message box
+    # NOTE: parser output is shown via message box (skipped entirely in --headless)
     # we also need a dummy invisible window for the parser
-    root = tk.Tk()
-    root.overrideredirect(True)
-    root.withdraw()
-    set_root_icon(root, resource_path("icons/pickaxe.ico"))
-    root.update()
+    if not HEADLESS:
+        root = tk.Tk()
+        root.overrideredirect(True)
+        root.withdraw()
+        set_root_icon(root, resource_path("icons/pickaxe.ico"))
+        root.update()
     parser = Parser(
         SELF_PATH.name,
         description="A program that allows you to mine timed drops on Twitch.",
@@ -115,6 +127,7 @@ if __name__ == "__main__":
     parser.add_argument("--tray", action="store_true")
     parser.add_argument("--log", action="store_true")
     parser.add_argument("--dump", action="store_true")
+    parser.add_argument("--headless", action="store_true")
     # undocumented debug args
     parser.add_argument(
         "--debug-ws", dest="_debug_ws", action="store_true", help=argparse.SUPPRESS
@@ -127,15 +140,22 @@ if __name__ == "__main__":
     try:
         settings = Settings(args)
     except Exception:
-        messagebox.showerror(
-            "Settings error",
-            f"There was an error while loading the settings file:\n\n{traceback.format_exc()}"
-        )
+        if HEADLESS:
+            sys.stderr.write(
+                f"There was an error while loading the settings file:\n\n{traceback.format_exc()}"
+            )
+        else:
+            messagebox.showerror(
+                "Settings error",
+                f"There was an error while loading the settings file:\n\n{traceback.format_exc()}"
+            )
         sys.exit(4)
     # dummy window isn't needed anymore
-    root.destroy()
+    if not HEADLESS:
+        root.destroy()
+        del root
     # get rid of unneeded objects
-    del root, parser
+    del parser
 
     # client run
     async def main():
@@ -157,6 +177,24 @@ if __name__ == "__main__":
             handler = logging.FileHandler(LOG_PATH)
             handler.setFormatter(FILE_FORMATTER)
             logger.addHandler(handler)
+        if settings.headless:
+            # normally console output goes through GUIManager's Tk widget (Unicode-safe) -
+            # headless writes straight to the OS stdout stream instead, which on Windows
+            # defaults to cp1252 and mangles non-ASCII text (translated strings, game
+            # names, etc.); force UTF-8 so headless output is actually legible
+            try:
+                sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+            except AttributeError:
+                pass
+            stream_handler = logging.StreamHandler(sys.stdout)
+            stream_handler.setFormatter(OUTPUT_FORMATTER)
+            logger.addHandler(stream_handler)
+            if logger.level > logging.INFO:
+                # GUIManager.print() shows status unconditionally in its console tab,
+                # bypassing the logger entirely; headless routes the same status through
+                # the logger instead (see HeadlessGUIManager.print), so make sure INFO
+                # actually gets through by default instead of requiring the user to pass -vv
+                logger.setLevel(logging.INFO)
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
         logging.getLogger("TwitchDrops.websocket").setLevel(settings.debug_ws)
 
