@@ -2966,6 +2966,257 @@ class GUIManager:
 ###################
 
 
+##########################
+# HEADLESS GUI MANAGER   #
+##########################
+
+class _HeadlessWidget:
+    """No-op stand-in for a real Tk widget attribute (e.g. HelpTab._invalidate_button)."""
+
+    def config(self, *args: Any, **kwargs: Any) -> None:
+        pass
+
+
+class _HeadlessStatus:
+    def update(self, text: str) -> None:
+        logger.info(f"Status: {text}")
+
+    def clear(self) -> None:
+        pass
+
+
+class _HeadlessWebsocketStatus:
+    def update(self, idx: int, status: str | None = None, topics: int | None = None) -> None:
+        if status is not None:
+            logger.info(f"Websocket[{idx}]: {status}")
+
+    def remove(self, idx: int) -> None:
+        pass
+
+
+class _HeadlessLoginForm:
+    """
+    Only implements the device-code flow (ask_enter_code) - the only login path actually
+    exercised by _AuthState (see _AuthState._oauth_login). The username/password flow
+    (LoginForm.ask_login) is dead code upstream too (_AuthState._login is never called),
+    so it's skipped here (yagni) rather than guessed at.
+    """
+
+    def clear(self, login: bool = False, password: bool = False, token: bool = False) -> None:
+        pass
+
+    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
+        logger.info(f"Please authorize this device at {page_url} using code: {user_code}")
+
+    def update(self, status: str, user_id: int | None) -> None:
+        logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))
+
+
+class _HeadlessProgress:
+    """
+    Mirrors CampaignProgress's countdown-timer bookkeeping (used by Twitch._watch_loop to
+    decide when to fall back to a GQL query for drop progress) without any Tk widgets -
+    minute_almost_done() drives real mining behavior, not just a UI cosmetic.
+    """
+    ALMOST_DONE_SECONDS = 10
+
+    def __init__(self) -> None:
+        self._drop: TimedDrop | None = None
+        self._seconds: int = 0
+        self._timer_task: asyncio.Task[None] | None = None
+
+    async def _timer_loop(self) -> None:
+        self._seconds = 60
+        while self._seconds > 0:
+            await asyncio.sleep(1)
+            self._seconds -= 1
+        self._timer_task = None
+
+    def start_timer(self) -> None:
+        if self._timer_task is None:
+            if self._drop is None or self._drop.remaining_minutes <= 0:
+                self._seconds = 60
+            else:
+                self._timer_task = asyncio.create_task(self._timer_loop())
+
+    def stop_timer(self) -> None:
+        if self._timer_task is not None:
+            self._timer_task.cancel()
+            self._timer_task = None
+
+    def minute_almost_done(self) -> bool:
+        return self._timer_task is None or self._seconds <= self.ALMOST_DONE_SECONDS
+
+    def display(
+        self, drop: TimedDrop | None, *, countdown: bool = True, subone: bool = False
+    ) -> None:
+        self._drop = drop
+        self.stop_timer()
+        if drop is None:
+            self._seconds = 0
+            return
+        if countdown:
+            self.start_timer()
+        elif subone:
+            self._seconds = 0
+        else:
+            self._seconds = 60
+
+
+class _HeadlessChannelList:
+    def clear(self) -> None:
+        pass
+
+    def clear_watching(self) -> None:
+        pass
+
+    def set_watching(self, channel: Channel) -> None:
+        logger.info(f"Now watching: {channel.name}")
+
+    def get_selection(self) -> Channel | None:
+        # headless has no UI selection to make - channel switching is fully automatic
+        return None
+
+    def display(self, channel: Channel, *, add: bool = False) -> None:
+        pass
+
+    def remove(self, channel: Channel) -> None:
+        pass
+
+
+class _HeadlessInventoryOverview:
+    def clear(self) -> None:
+        pass
+
+    async def add_campaign(self, campaign: DropsCampaign) -> None:
+        pass
+
+    def update_drop(self, drop: TimedDrop) -> None:
+        pass
+
+
+class _HeadlessTrayIcon:
+    def change_icon(self, state: str) -> None:
+        logger.info(f"State: {state}")
+
+    def notify(
+        self, message: str, title: str | None = None, duration: float = 10
+    ) -> asyncio.Task[None] | None:
+        logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
+        return None
+
+    def update_title(self, drop: TimedDrop | None) -> None:
+        pass
+
+
+class _HeadlessHelpTab:
+    def __init__(self) -> None:
+        self._invalidate_button = _HeadlessWidget()
+
+
+class HeadlessGUIManager:
+    """
+    Stands in for GUIManager when running with --headless: implements the same call
+    surface Twitch (and the classes it hands `twitch.gui` to - _AuthState, Channel,
+    DropsCampaign/TimedDrop, Websocket) use, without ever creating a Tk() root window.
+    Every status update becomes a log line through the same "TwitchDrops" logger
+    instead of a widget update, so --log still captures headless output.
+
+    Real self.gui.* / self._twitch.gui.* call sites this stands in for (from twitch.py,
+    channel.py, inventory.py, websocket.py - see 01-01-PLAN.md Task 1):
+        gui.help._invalidate_button.config(state=...)   gui.login.{ask_enter_code,update,clear}
+        gui.print(message)                               gui.save(force=...)
+        gui.start()                                       gui.close()
+        gui.tray.change_icon(state)                       gui.tray.notify(message, title)
+        gui.status.update(text)                           gui.set_games(games)
+        gui.channels.{clear,clear_watching,set_watching,get_selection,display,remove}
+        gui.progress.{minute_almost_done,stop_timer}       gui.close_requested
+        gui.coro_unless_closed(coro)                       gui.wait_until_closed()
+        gui.inv.{clear,add_campaign,update_drop}           gui.display_drop(...)/clear_drop()
+        gui.websockets.{update,remove}                     gui.grab_attention(sound=...)
+        gui.stop()                                         gui.close_window()
+        gui.prevent_close()
+    Do NOT turn this into a generic GUI interface/ABC - this is a single fork with one
+    concrete headless implementation, that's enough (yagni).
+    """
+
+    def __init__(self, twitch: Twitch) -> None:
+        self._twitch = twitch
+        self._closed = asyncio.Event()
+        self.status = _HeadlessStatus()
+        self.websockets = _HeadlessWebsocketStatus()
+        self.login = _HeadlessLoginForm()
+        self.progress = _HeadlessProgress()
+        self.channels = _HeadlessChannelList()
+        self.inv = _HeadlessInventoryOverview()
+        self.tray = _HeadlessTrayIcon()
+        self.help = _HeadlessHelpTab()
+        logger.info("Running in headless mode - no GUI window will be created")
+
+    @property
+    def close_requested(self) -> bool:
+        return self._closed.is_set()
+
+    async def wait_until_closed(self) -> None:
+        # Headless has no window to keep open for a human to read a crash traceback in -
+        # return immediately so an external supervisor/watchdog can restart the process
+        # on exit instead of it hanging forever waiting for a window nobody can close.
+        return
+
+    async def coro_unless_closed(self, coro: abc.Awaitable[_T]) -> _T:
+        tasks = [asyncio.ensure_future(coro), asyncio.ensure_future(self._closed.wait())]
+        done: set[asyncio.Task[Any]]
+        pending: set[asyncio.Task[Any]]
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending:
+            task.cancel()
+        if self._closed.is_set():
+            raise ExitRequest()
+        return await next(iter(done))
+
+    def prevent_close(self) -> None:
+        # nothing to keep open - headless has no window a human could be reading
+        pass
+
+    def start(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        self.progress.stop_timer()
+
+    def close(self) -> None:
+        self._closed.set()
+        self._twitch.close()
+
+    def close_window(self) -> None:
+        logger.info("Headless run shut down")
+
+    def save(self, *, force: bool = False) -> None:
+        pass
+
+    def grab_attention(self, *, sound: bool = True) -> None:
+        pass
+
+    def set_games(self, games: set[Game]) -> None:
+        pass
+
+    def display_drop(
+        self, drop: TimedDrop, *, countdown: bool = True, subone: bool = False
+    ) -> None:
+        self.progress.display(drop, countdown=countdown, subone=subone)
+
+    def clear_drop(self) -> None:
+        self.progress.display(None)
+
+    def print(self, message: str) -> None:
+        logger.info(message)
+
+
+##############################
+# HEADLESS GUI MANAGER END   #
+##############################
+
+
 if __name__ == "__main__":
     # Everything below is for debug purposes only
     import aiohttp
