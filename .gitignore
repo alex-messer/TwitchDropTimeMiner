@@ -1,6 +1,7 @@
 # Cache files
 __pycache__
 .mypy_cache
+
 # Build and dist files
 /build
 /dist
@@ -8,6 +9,7 @@ __pycache__
 /*.zip
 /*.tmp
 /Twitch Drops Miner
+
 # Dev files
 *.new
 /env
@@ -18,6 +20,10 @@ log.txt
 /lock.file
 settings.json
 /lang/English.json
+.planning
+.claude
+.gsd
+
 # AppImage
 /AppDir
 /appimage-builder
