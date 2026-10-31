@@ -35,3 +35,4 @@ settings.json
 .pytest_cache/
 .coverage
 coverage.json
+.worktrees/
