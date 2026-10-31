@@ -2970,6 +2970,13 @@ class GUIManager:
 # HEADLESS GUI MANAGER   #
 ##########################
 
+# Headless status lines go through their own child logger, so main.py can show them on
+# stdout at INFO without raising the "TwitchDrops" logger level (which would also change
+# what the --log file records). Records propagate to the parent's handlers regardless of
+# the parent's level, so the stdout/file handlers on "TwitchDrops" still receive them.
+status_logger = logging.getLogger("TwitchDrops.headless")
+
+
 class _HeadlessWidget:
     """No-op stand-in for a real Tk widget attribute (e.g. HelpTab._invalidate_button)."""
 
@@ -2979,7 +2986,7 @@ class _HeadlessWidget:
 
 class _HeadlessStatus:
     def update(self, text: str) -> None:
-        logger.info(f"Status: {text}")
+        status_logger.info(f"Status: {text}")
 
     def clear(self) -> None:
         pass
@@ -2988,7 +2995,9 @@ class _HeadlessStatus:
 class _HeadlessWebsocketStatus:
     def update(self, idx: int, status: str | None = None, topics: int | None = None) -> None:
         if status is not None:
-            logger.info(f"Websocket[{idx}]: {status}")
+            status_logger.info(f"Websocket[{idx}]: {status}")
+        elif topics is not None:
+            logger.debug(f"Websocket[{idx}]: {topics} topics")
 
     def remove(self, idx: int) -> None:
         pass
@@ -3006,10 +3015,10 @@ class _HeadlessLoginForm:
         pass
 
     async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
-        logger.info(f"Please authorize this device at {page_url} using code: {user_code}")
+        status_logger.info(f"Please authorize this device at {page_url} using code: {user_code}")
 
     def update(self, status: str, user_id: int | None) -> None:
-        logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))
+        status_logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))
 
 
 class _HeadlessProgress:
@@ -3071,7 +3080,7 @@ class _HeadlessChannelList:
         pass
 
     def set_watching(self, channel: Channel) -> None:
-        logger.info(f"Now watching: {channel.name}")
+        status_logger.info(f"Now watching: {channel.name}")
 
     def get_selection(self) -> Channel | None:
         # headless has no UI selection to make - channel switching is fully automatic
@@ -3097,12 +3106,12 @@ class _HeadlessInventoryOverview:
 
 class _HeadlessTrayIcon:
     def change_icon(self, state: str) -> None:
-        logger.info(f"State: {state}")
+        status_logger.info(f"State: {state}")
 
     def notify(
         self, message: str, title: str | None = None, duration: float = 10
     ) -> asyncio.Task[None] | None:
-        logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
+        status_logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
         return None
 
     def update_title(self, drop: TimedDrop | None) -> None:
@@ -3151,7 +3160,7 @@ class HeadlessGUIManager:
         self.inv = _HeadlessInventoryOverview()
         self.tray = _HeadlessTrayIcon()
         self.help = _HeadlessHelpTab()
-        logger.info("Running in headless mode - no GUI window will be created")
+        status_logger.info("Running in headless mode - no GUI window will be created")
 
     @property
     def close_requested(self) -> bool:
@@ -3189,7 +3198,7 @@ class HeadlessGUIManager:
         self._twitch.close()
 
     def close_window(self) -> None:
-        logger.info("Headless run shut down")
+        status_logger.info("Headless run shut down")
 
     def save(self, *, force: bool = False) -> None:
         pass
@@ -3209,7 +3218,7 @@ class HeadlessGUIManager:
         self.progress.display(None)
 
     def print(self, message: str) -> None:
-        logger.info(message)
+        status_logger.info(message)
 
 
 ##############################
