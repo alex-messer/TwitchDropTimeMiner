@@ -30,6 +30,7 @@ if __name__ == "__main__":
     from settings import Settings
     from version import __version__
     from exceptions import CaptchaRequired
+    from gui import attach_headless_stdout
     from utils import lock_file, resource_path, set_root_icon
     from constants import (
         LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH
@@ -191,14 +192,9 @@ if __name__ == "__main__":
             except AttributeError:
                 pass
             # GUIManager.print() shows status unconditionally in its console tab, bypassing
-            # the logger entirely. Headless status goes through its own INFO-level logger
-            # instead (gui.status_logger), which propagates to these handlers even when the
-            # "TwitchDrops" level is higher, so -v verbosity doesn't hide it on stdout.
-            logging.getLogger("TwitchDrops.headless").setLevel(logging.INFO)
-            if sys.stdout is not None:
-                stream_handler = logging.StreamHandler(sys.stdout)
-                stream_handler.setFormatter(OUTPUT_FORMATTER)
-                logger.addHandler(stream_handler)
+            # the logger entirely; headless status goes through gui.status_logger instead,
+            # so -v verbosity doesn't hide it on stdout
+            attach_headless_stdout(logger, sys.stdout, OUTPUT_FORMATTER)
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
         logging.getLogger("TwitchDrops.websocket").setLevel(settings.debug_ws)
 
