@@ -18,7 +18,7 @@ from tkinter.font import Font, nametofont
 from functools import partial, cached_property
 from datetime import datetime, timedelta, timezone
 from tkinter import Tk, ttk, StringVar, DoubleVar, IntVar
-from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TYPE_CHECKING
+from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TextIO, TYPE_CHECKING
 
 import pystray
 from yarl import URL
@@ -2977,6 +2977,24 @@ class GUIManager:
 status_logger = logging.getLogger("TwitchDrops.headless")
 
 
+def attach_headless_stdout(
+    target: logging.Logger, stream: TextIO | None, formatter: logging.Formatter
+) -> None:
+    """
+    Makes headless status visible on `stream` (normally sys.stdout) without changing the
+    verbosity of `target`. Status lines are INFO-level records on status_logger, which
+    propagates to handlers on its ancestors regardless of their level, so the handler
+    goes on `target` and still receives them when `target` itself is set higher.
+    """
+    status_logger.setLevel(logging.INFO)
+    if stream is None:
+        # windowed builds have no stdout; nothing to attach to
+        return
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(formatter)
+    target.addHandler(handler)
+
+
 class _HeadlessWidget:
     """No-op stand-in for a real Tk widget attribute (e.g. HelpTab._invalidate_button)."""
 
@@ -3128,8 +3146,8 @@ class HeadlessGUIManager:
     Stands in for GUIManager when running with --headless: implements the same call
     surface Twitch (and the classes it hands `twitch.gui` to - _AuthState, Channel,
     DropsCampaign/TimedDrop, Websocket) use, without ever creating a Tk() root window.
-    Every status update becomes a log line through the same "TwitchDrops" logger
-    instead of a widget update, so --log still captures headless output.
+    Every status update becomes a log line on status_logger (a child of the "TwitchDrops"
+    logger) instead of a widget update, so --log still captures headless output.
 
     Real self.gui.* / self._twitch.gui.* call sites this stands in for (from twitch.py,
     channel.py, inventory.py, websocket.py - see 01-01-PLAN.md Task 1):
