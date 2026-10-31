@@ -118,9 +118,13 @@ if __name__ == "__main__":
         root.withdraw()
         set_root_icon(root, resource_path("icons/pickaxe.ico"))
         root.update()
+    # allow_abbrev=False: otherwise argparse accepts e.g. "--headl" as "--headless" while the
+    # HEADLESS sys.argv pre-scan above only matches the exact spelling, leaving the Tk root
+    # creation path active on a headless run
     parser = Parser(
         SELF_PATH.name,
         description="A program that allows you to mine timed drops on Twitch.",
+        allow_abbrev=False,
     )
     parser.add_argument("--version", action="version", version=f"v{__version__}")
     parser.add_argument("-v", dest="_verbose", action="count", default=0)
@@ -186,15 +190,15 @@ if __name__ == "__main__":
                 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             except AttributeError:
                 pass
-            stream_handler = logging.StreamHandler(sys.stdout)
-            stream_handler.setFormatter(OUTPUT_FORMATTER)
-            logger.addHandler(stream_handler)
-            if logger.level > logging.INFO:
-                # GUIManager.print() shows status unconditionally in its console tab,
-                # bypassing the logger entirely; headless routes the same status through
-                # the logger instead (see HeadlessGUIManager.print), so make sure INFO
-                # actually gets through by default instead of requiring the user to pass -vv
-                logger.setLevel(logging.INFO)
+            # GUIManager.print() shows status unconditionally in its console tab, bypassing
+            # the logger entirely. Headless status goes through its own INFO-level logger
+            # instead (gui.status_logger), which propagates to these handlers even when the
+            # "TwitchDrops" level is higher, so -v verbosity doesn't hide it on stdout.
+            logging.getLogger("TwitchDrops.headless").setLevel(logging.INFO)
+            if sys.stdout is not None:
+                stream_handler = logging.StreamHandler(sys.stdout)
+                stream_handler.setFormatter(OUTPUT_FORMATTER)
+                logger.addHandler(stream_handler)
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
         logging.getLogger("TwitchDrops.websocket").setLevel(settings.debug_ws)
 
