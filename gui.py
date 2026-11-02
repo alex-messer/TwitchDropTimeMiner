@@ -20,7 +20,13 @@ from datetime import datetime, timedelta, timezone
 from tkinter import Tk, ttk, StringVar, DoubleVar, IntVar
 from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TextIO, TYPE_CHECKING
 
-import pystray
+try:
+    import pystray
+except Exception:
+    # pystray probes for a display server at import time and raises without one
+    # (e.g. the headless Docker container). The tray icon is only used in the
+    # windowed GUI, so headless mode must not fail on this import.
+    pystray = None  # type: ignore[assignment]
 from yarl import URL
 from PIL.ImageTk import PhotoImage
 from PIL import Image as Image_module
