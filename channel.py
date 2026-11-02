@@ -314,6 +314,12 @@ class Channel:
         if not match:
             match = re.search(SETTINGS_PATTERN, streamer_html, re.I)
             if not match:
+                logger.error(
+                    f"spade diagnostics for {self.name}: status={response1.status}, "
+                    f"url={response1.url}, len={len(streamer_html)}, "
+                    f"has_settings={'config/settings' in streamer_html}, "
+                    f"has_spade={'spade' in streamer_html.lower()}"
+                )
                 raise MinerException("Error while spade_url extraction: step #1")
             streamer_settings = match.group(1)
             async with self._twitch.request("GET", streamer_settings) as response2:
