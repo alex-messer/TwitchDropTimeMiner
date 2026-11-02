@@ -505,7 +505,11 @@ class Translator:
         # if we're in dev, update the template English.json file
         if not IS_PACKAGED:
             default_langpath = LANG_PATH.joinpath(f"{DEFAULT_LANG}.json")
-            json_save(default_langpath, default_translation)
+            try:
+                json_save(default_langpath, default_translation)
+            except PermissionError:
+                # another miner process (multi-account start) is writing the same template right now
+                pass
         self._translation["language_name"] = DEFAULT_LANG
         # load available translation names
         for filepath in LANG_PATH.glob("*.json"):
