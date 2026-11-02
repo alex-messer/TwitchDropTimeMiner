@@ -14,5 +14,15 @@ services:
       # (the app's WORKING_DIR is /app, which symlinks these into /data).
       - tdm-state:/data
 
+  # second account: own container name and own volume (own cookies.jar / settings.json / lock.file)
+  tdm-alt:
+    build: .
+    image: tdm:local
+    container_name: tdm-alt
+    restart: unless-stopped
+    volumes:
+      - tdm-alt-state:/data
+
 volumes:
   tdm-state:
+  tdm-alt-state:
