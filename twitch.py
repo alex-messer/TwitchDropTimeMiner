@@ -160,6 +160,11 @@ class _AuthState:
                     #     "verification_uri": "https://www.twitch.tv/activate?device-code=ABCDEFGH"
                     # }
                     response_json: JsonType = await response.json()
+                    if "device_code" not in response_json:
+                        # surface Twitch's own error (e.g. 400 invalid client) instead of a bare KeyError
+                        raise LoginException(
+                            f"Twitch device login failed (HTTP {response.status}): {response_json}"
+                        )
                     device_code: str = response_json["device_code"]
                     user_code: str = response_json["user_code"]
                     interval: int = response_json["interval"]
