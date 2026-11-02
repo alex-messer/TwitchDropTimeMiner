@@ -185,6 +185,7 @@ class GUISettingsGeneral(TypedDict):
     dark_mode: str
     autoclaim_points: str
     extend_streaks: str
+    auto_restart: str
     priority_mode: str
     proxy: str
 
@@ -424,6 +425,7 @@ default_translation: Translation = {
                 "dark_mode": "Dark mode: ",
                 "autoclaim_points": "Auto-claim channel points: ",
                 "extend_streaks": "Extend watch streaks: ",
+                "auto_restart": "Auto-restart on crash: ",
                 "priority_mode": "Priority mode: ",
                 "proxy": "Proxy (requires restart):",
             },

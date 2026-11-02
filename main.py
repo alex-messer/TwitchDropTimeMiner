@@ -17,6 +17,7 @@ if __name__ == "__main__":
     import traceback
     import tkinter as tk
     from tkinter import messagebox
+    from datetime import datetime, timedelta
     from typing import NoReturn, TYPE_CHECKING
 
     try:
@@ -162,8 +163,13 @@ if __name__ == "__main__":
     # get rid of unneeded objects
     del parser
 
-    # client run
-    async def main():
+    # Auto-restart supervisor (opt-in via settings.auto_restart, default off).
+    # A crash loop (more than MAX_RESTARTS restarts within RESTART_WINDOW) stops restarting.
+    MAX_RESTARTS = 5
+    RESTART_WINDOW = timedelta(minutes=10)
+
+    # one-time setup, shared by every client run started by the supervisor loop below
+    def configure_logging() -> None:
         # set language
         try:
             _.set_language(settings.language)
@@ -198,7 +204,17 @@ if __name__ == "__main__":
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
         logging.getLogger("TwitchDrops.websocket").setLevel(settings.debug_ws)
 
+    # client run - one fresh Twitch client (and GUI/headless manager) per call
+    async def run_once(may_restart: bool) -> tuple[int, bool]:
+        """
+        Returns (exit_status, restarting).
+        restarting is True only when an unhandled exception ended the session, auto_restart
+        is enabled and the crash-loop breaker allows another run (may_restart).
+        Captcha requirements are never auto-restarted - they need a human.
+        """
         exit_status = 0
+        restart_candidate = False
+        crash_text = ""
         client = Twitch(settings)
         loop = asyncio.get_running_loop()
         if sys.platform == "linux":
@@ -212,15 +228,26 @@ if __name__ == "__main__":
             client.print(_("error", "captcha"))
         except Exception:
             exit_status = 1
+            restart_candidate = settings.auto_restart
+            crash_text = traceback.format_exc()
             client.prevent_close()
             client.print("Fatal error encountered:\n")
-            client.print(traceback.format_exc())
+            client.print(crash_text)
         finally:
             if sys.platform == "linux":
                 loop.remove_signal_handler(signal.SIGINT)
                 loop.remove_signal_handler(signal.SIGTERM)
             client.print(_("gui", "status", "exiting"))
             await client.shutdown()
+        if restart_candidate and may_restart and not client.gui.close_requested:
+            # relaunch: the next client gets a fresh GUI, so this one is torn down now
+            # and the traceback is kept in the log (the window is about to disappear)
+            if not settings.headless:
+                logging.getLogger("TwitchDrops").error(crash_text)
+            client.save(force=True)
+            client.gui.stop()
+            client.gui.close_window()
+            return exit_status, True
         if not client.gui.close_requested:
             # user didn't request the closure
             client.gui.tray.change_icon("error")
@@ -228,6 +255,10 @@ if __name__ == "__main__":
             client.gui.status.update(_("gui", "status", "terminated"))
             # notify the user about the closure
             client.gui.grab_attention(sound=True)
+        if restart_candidate and not may_restart:
+            client.print(
+                f"Auto-restart: {MAX_RESTARTS} crashes within {RESTART_WINDOW}, giving up."
+            )
         await client.gui.wait_until_closed()
         # save the application state
         # NOTE: we have to do it after wait_until_closed,
@@ -235,7 +266,7 @@ if __name__ == "__main__":
         client.save(force=True)
         client.gui.stop()
         client.gui.close_window()
-        sys.exit(exit_status)
+        return exit_status, False
 
     try:
         # use lock_file to check if we're not already running
@@ -244,6 +275,20 @@ if __name__ == "__main__":
             # already running - exit
             sys.exit(3)
 
-        asyncio.run(main())
+        configure_logging()
+        restart_times: list[datetime] = []
+        while True:
+            now = datetime.now()
+            restart_times = [t for t in restart_times if now - t < RESTART_WINDOW]
+            may_restart = settings.auto_restart and len(restart_times) < MAX_RESTARTS
+            exit_status, restarting = asyncio.run(run_once(may_restart))
+            if not restarting:
+                break
+            restart_times.append(datetime.now())
+            logging.getLogger("TwitchDrops").warning(
+                f"Auto-restart: relaunching ({len(restart_times)}/{MAX_RESTARTS} "
+                f"within {RESTART_WINDOW})"
+            )
+        sys.exit(exit_status)
     finally:
         file.close()

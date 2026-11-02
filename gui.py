@@ -1786,6 +1786,7 @@ class _SettingsVars(TypedDict):
     language: StringVar
     priority_mode: StringVar
     extend_streaks: IntVar
+    auto_restart: IntVar
     autoclaim_points: IntVar
     tray_notifications: IntVar
     enable_badges_emotes: IntVar
@@ -1823,6 +1824,7 @@ class SettingsPanel:
             "dark_mode": IntVar(master, int(self._settings.dark_mode)),
             "priority_mode": StringVar(master, self.PRIORITY_MODES[priority_mode]),
             "extend_streaks": IntVar(master, int(self._settings.extend_streaks)),
+            "auto_restart": IntVar(master, int(self._settings.auto_restart)),
             "autoclaim_points": IntVar(master, int(self._settings.autoclaim_points)),
             "tray_notifications": IntVar(master, self._settings.tray_notifications),
             "enable_badges_emotes": IntVar(
@@ -1921,6 +1923,18 @@ class SettingsPanel:
                 self._settings,
                 "extend_streaks",
                 bool(self._vars["extend_streaks"].get()),
+            ),
+        ).grid(column=1, row=irow, sticky="w")
+        ttk.Label(
+            checkboxes_frame, text=_("gui", "settings", "general", "auto_restart")
+        ).grid(column=0, row=(irow := irow + 1), sticky="e")
+        ttk.Checkbutton(
+            checkboxes_frame,
+            variable=self._vars["auto_restart"],
+            command=lambda: setattr(
+                self._settings,
+                "auto_restart",
+                bool(self._vars["auto_restart"].get()),
             ),
         ).grid(column=1, row=irow, sticky="w")
         ttk.Label(
