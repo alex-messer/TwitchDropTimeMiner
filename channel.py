@@ -306,7 +306,8 @@ class Channel:
 
         For mobile view, spade_url is available immediately from the page, skipping step #2.
         """
-        SETTINGS_PATTERN: str = r'src="(https://[\w.]+/config/settings\.[0-9a-f]{32}\.js)"'
+        # Android TV pages link settings as href="...settings.<name>.json" instead of src="...settings.<hash>.js"
+        SETTINGS_PATTERN: str = r'(?:src|href)="(https://[\w.]+/config/settings\.[\w.]+\.(?:js|json))"'
         SPADE_PATTERN: str = r'"spade_?url": ?"(https://[.\w\-/]+)"'
         async with self._twitch.request("GET", self.url) as response1:
             streamer_html: str = await response1.text(encoding="utf8")
