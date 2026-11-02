@@ -36,3 +36,7 @@ settings.json
 .coverage
 coverage.json
 .worktrees/
+
+# Multi-account launcher state (per-account data dirs and config)
+/accounts.json
+/accounts/
