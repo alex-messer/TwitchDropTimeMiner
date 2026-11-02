@@ -270,6 +270,7 @@ if __name__ == "__main__":
         client.gui.close_window()
         return exit_status, False
 
+    file = None
     try:
         # use lock_file to check if we're not already running
         success, file = lock_file(LOCK_PATH)
@@ -293,4 +294,6 @@ if __name__ == "__main__":
             )
         sys.exit(exit_status)
     finally:
-        file.close()
+        # file stays None if lock_file itself failed; don't mask the real error
+        if file is not None:
+            file.close()
