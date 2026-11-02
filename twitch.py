@@ -473,6 +473,8 @@ class Twitch:
         self.watching_channel: AwaitableValue[Channel] = AwaitableValue()
         self._watching_task: asyncio.Task[None] | None = None
         self._watching_restart = asyncio.Event()
+        # channels whose spade URL could not be extracted; skipped for this session
+        self._spade_failed: set[int] = set()
         self._watchtime_task: asyncio.Task[None] | None = None
         # Websocket
         self.websocket = WebsocketPool(self)
@@ -929,7 +931,14 @@ class Twitch:
                 self.stop_watching()
                 continue
             # logger.log(CALL, f"Sending watch payload to: {channel.name}")
-            succeeded: bool = await channel.send_watch()
+            try:
+                succeeded: bool = await channel.send_watch()
+            except MinerException as exc:
+                # skip this channel instead of terminating the whole miner
+                logger.error(f"Skipping channel {channel.name}: {exc}")
+                self._spade_failed.add(channel.id)
+                self.stop_watching()
+                continue
             last_sent: float = time()
             if not succeeded:
                 logger.log(CALL, f"Watch requested failed for channel: {channel.name}")
@@ -1023,6 +1032,8 @@ class Twitch:
         """
         # exit early if stream is offline
         if not channel.online:
+            return False
+        if channel.id in self._spade_failed:
             return False
         for campaign in self.inventory:
             if (
