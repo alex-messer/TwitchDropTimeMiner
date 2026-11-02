@@ -31,7 +31,6 @@ if __name__ == "__main__":
     from settings import Settings
     from version import __version__
     from exceptions import CaptchaRequired
-    from notifications import notify, EVENT_FATAL_ERROR
     from gui import attach_headless_stdout
     from utils import lock_file, resource_path, set_root_icon
     from constants import (
@@ -234,7 +233,6 @@ if __name__ == "__main__":
             client.prevent_close()
             client.print("Fatal error encountered:\n")
             client.print(crash_text)
-            await notify(client, EVENT_FATAL_ERROR, crash_text)
         finally:
             if sys.platform == "linux":
                 loop.remove_signal_handler(signal.SIGINT)
