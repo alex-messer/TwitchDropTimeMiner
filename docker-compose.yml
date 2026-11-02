@@ -1,0 +1,18 @@
+# Example compose setup for the headless Twitch Drops Miner (fork-only).
+# See docs/DOCKER.md for the first-login workflow.
+services:
+  tdm:
+    build: .
+    image: tdm:local
+    container_name: tdm
+    # Intended 24/7 use. The upstream README discourages remote/hosted running;
+    # this fork accepts that tradeoff deliberately.
+    restart: unless-stopped
+    # Headless mode needs no display; the ENTRYPOINT already passes --headless.
+    volumes:
+      # cookies.jar, settings.json, lock.file and cache/ live under /data
+      # (the app's WORKING_DIR is /app, which symlinks these into /data).
+      - tdm-state:/data
+
+volumes:
+  tdm-state:

@@ -1,0 +1,44 @@
+# VCS and tooling
+.git
+.github
+.vscode
+.claude
+.gsd
+.planning
+.worktrees
+.pytest_cache
+.mypy_cache
+.coverage
+coverage.json
+tests
+
+# Local environments and build output
+env/
+dist/
+build/
+appimage/
+appimage-build/
+appimage-builder/
+AppDir/
+__pycache__/
+*.pyc
+*.exe
+*.zip
+*.AppImage
+*.AppImage.zsync
+
+# Runtime state: must come from the volume mount, never baked into the image
+cache/
+cookies.jar
+settings.json
+lock.file
+log.txt
+dump.dat
+*.tmp
+*.new
+
+# Misc
+.DS_Store
+Dockerfile
+.dockerignore
+docker-compose.yml
