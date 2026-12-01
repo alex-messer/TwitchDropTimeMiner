@@ -10,6 +10,7 @@ from functools import cached_property
 from datetime import datetime, timedelta, timezone
 
 from translate import _
+from notifications import notify_soon, EVENT_DROP_CLAIMED
 from channel import Channel
 from utils import timestamp, Game
 from exceptions import GQLException
@@ -179,6 +180,8 @@ class BaseDrop:
                 _("status", "claimed_drop").format(drop=claim_text.replace('\n', ' '))
             )
             self._twitch.gui.tray.notify(claim_text, _("gui", "tray", "notification_title"))
+            # background task: a slow webhook/SMTP server must not delay claiming
+            notify_soon(self._twitch, EVENT_DROP_CLAIMED, claim_text)
         else:
             logger.error(f"Drop claim has potentially failed! Drop ID: {self.id}")
         return result
