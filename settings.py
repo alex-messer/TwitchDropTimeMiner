@@ -26,6 +26,22 @@ class SettingsFile(TypedDict):
     available_drops_check: bool
     priority_mode: PriorityMode
     auto_restart: bool
+    notifications: NotificationsSettings
+
+
+class NotificationsSettings(TypedDict):
+    # all channels are off by default (empty destination, empty event lists).
+    # *_events are plain lists, not sets: a hand-edited JSON list must survive merge_json,
+    # which resets any value whose type differs from the default's
+    webhook_url: str
+    webhook_events: list[str]
+    smtp_host: str
+    smtp_port: int
+    smtp_user: str
+    smtp_password: str
+    smtp_from: str
+    smtp_to: str
+    email_events: list[str]
 
 
 default_settings: SettingsFile = {
@@ -43,6 +59,17 @@ default_settings: SettingsFile = {
     "available_drops_check": False,
     "priority_mode": PriorityMode.PRIORITY_ONLY,
     "auto_restart": False,
+    "notifications": {
+        "webhook_url": "",
+        "webhook_events": [],
+        "smtp_host": "",
+        "smtp_port": 587,
+        "smtp_user": "",
+        "smtp_password": "",
+        "smtp_from": "",
+        "smtp_to": "",
+        "email_events": [],
+    },
 }
 
 
@@ -71,6 +98,7 @@ class Settings:
     available_drops_check: bool
     priority_mode: PriorityMode
     auto_restart: bool
+    notifications: NotificationsSettings
 
     PASSTHROUGH = ("_settings", "_args", "_altered")
 
