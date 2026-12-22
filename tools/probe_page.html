@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Probe</title>
+<style>
+  body { margin: 0; background: #0e0e13; color: #eee; font: 14px system-ui; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 12px; }
+  article { background: #1a1a22; border-radius: 12px; padding: 12px; content-visibility: auto; contain-intrinsic-size: auto 220px; }
+  img { border-radius: 8px; width: 48px; height: 48px; }
+</style>
+<main></main>
+<script>
+  const main = document.querySelector("main");
+  for (let i = 0; i < 150; i++) {
+    const card = document.createElement("article");
+    const images = Array.from({ length: 5 }, (_, j) => `<img loading="lazy" alt="" src="/image/${i * 5 + j}">`);
+    card.innerHTML = `<h3>Campaign ${i}</h3>${images.join(" ")}<p>12:34 remaining</p><progress value="0.4"></progress>`;
+    main.append(card);
+  }
+</script>
+<script src="/measure.js"></script>

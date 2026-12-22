@@ -6,9 +6,15 @@ from multiprocessing import freeze_support
 
 if __name__ == "__main__":
     freeze_support()
+    import sys
+
+    if "--ui-window" in sys.argv[1:]:
+        # NOTE: this process only shows the window, so it must not get to the lock file below
+        import window
+        sys.exit(window.run())
+
     import io
     import os
-    import sys
     import signal
     import asyncio
     import logging
