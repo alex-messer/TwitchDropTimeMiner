@@ -337,7 +337,8 @@ jobs:
 
   update_releases_page:
     name: Upload builds to Releases
-    if: github.event_name != 'pull_request'
+    # builds of any other branch are only available as artifacts of their run
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     needs:
       - windows
       - linux-pyinstaller
