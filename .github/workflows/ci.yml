@@ -41,11 +41,39 @@ jobs:
             exit 1
           fi
 
+  test:
+    name: Tests
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{env.PYTHON_VERSION}}
+
+      - name: Install system dependencies
+        run: |
+          sudo apt update
+          sudo apt install libgirepository1.0-dev gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1
+
+      - name: Install project dependencies
+        run: |
+          python3 -m pip install wheel
+          python3 -m pip install -r requirements.txt pytest
+
+      # No virtual display on purpose: --headless has to work without one
+      - name: Run tests
+        run: python3 -m pytest
+
   windows:
     name: Windows
     runs-on: windows-latest
     needs:
       - validate
+      - test
 
     steps:
       - name: Checkout code
@@ -111,6 +139,7 @@ jobs:
     runs-on: macos-latest
     needs:
       - validate
+      - test
 
     steps:
       - name: Checkout code
@@ -171,6 +200,7 @@ jobs:
     runs-on: ${{matrix.runner}}
     needs:
       - validate
+      - test
 
     steps:
       - name: Checkout code
@@ -253,6 +283,7 @@ jobs:
     runs-on: ${{matrix.runner}}
     needs:
       - validate
+      - test
 
     steps:
       - name: Checkout code
