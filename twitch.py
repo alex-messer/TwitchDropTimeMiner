@@ -17,10 +17,10 @@ import aiohttp
 from yarl import URL
 
 from translate import _
-from gui import GUIManager, HeadlessGUIManager
 from channel import Channel, Stream
 from websocket import WebsocketPool
 from inventory import DropsCampaign
+from countdown import MinuteCountdown
 from exceptions import (
     ExitRequest,
     GQLException,
@@ -40,6 +40,7 @@ from utils import (
     RateLimiter,
     AwaitableValue,
     ExponentialBackoff,
+    _T,
 )
 from constants import (
     CALL,
@@ -57,7 +58,7 @@ from constants import (
 
 if TYPE_CHECKING:
     from utils import Game
-    from gui import LoginForm, _HeadlessLoginForm
+    from ui import LoginView, UIFactory, UserInterface
     from settings import Settings
     from inventory import TimedDrop
     from constants import ClientInfo, JsonType, GQLOperation
@@ -107,7 +108,7 @@ class _AuthState:
     def invalidate(self, *, delete_cookies: bool = False) -> None:
         self._delattrs("access_token", "user_id")
         self._logged_in.clear()
-        self._twitch.gui.help._invalidate_button.config(state="disabled")
+        self._twitch.gui.login.set_can_logout(False)
         if delete_cookies:
             session = self._twitch._session
             if session is not None:
@@ -124,10 +125,10 @@ class _AuthState:
             "client_version",
         )
         self._logged_in.clear()
-        self._twitch.gui.help._invalidate_button.config(state="disabled")
+        self._twitch.gui.login.set_can_logout(False)
 
     async def _oauth_login(self) -> str:
-        login_form: LoginForm | _HeadlessLoginForm = self._twitch.gui.login
+        login_form: LoginView = self._twitch.gui.login
         client_info: ClientInfo = self._twitch._client_type
         headers = {
             "Accept": "application/json",
@@ -203,7 +204,7 @@ class _AuthState:
     async def _login(self) -> str:
         logger.info("Login flow started")
         gui_print = self._twitch.gui.print
-        login_form: LoginForm | _HeadlessLoginForm = self._twitch.gui.login
+        login_form: LoginView = self._twitch.gui.login
         client_info: ClientInfo = self._twitch._client_type
 
         token_kind: str = ''
@@ -389,7 +390,7 @@ class _AuthState:
             self.device_id = cookie["unique_id"].value
         if not self._hasattrs("access_token", "user_id"):
             # looks like we're missing something
-            login_form: LoginForm | _HeadlessLoginForm = self._twitch.gui.login
+            login_form: LoginView = self._twitch.gui.login
             logger.info("Checking login")
             login_form.update(_("gui", "login", "logging_in"), None)
             for client_mismatch_attempt in range(2):
@@ -434,12 +435,12 @@ class _AuthState:
             # update our cookie and save it
             jar.update_cookies(cookie, client_info.CLIENT_URL)
             jar.save(COOKIES_PATH)
-        self._twitch.gui.help._invalidate_button.config(state="normal")
+        self._twitch.gui.login.set_can_logout(True)
         self._logged_in.set()
 
 
 class Twitch:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, create_ui: UIFactory):
         self.settings: Settings = settings
         # State management
         self._state: State = State.IDLE
@@ -456,15 +457,12 @@ class Twitch:
         self._client_type: ClientInfo = ClientType.ANDROID_APP
         self._session: aiohttp.ClientSession | None = None
         self._auth_state: _AuthState = _AuthState(self)
-        # GUI - headless is a launch flag (from args), never a persisted setting
-        self.gui: GUIManager | HeadlessGUIManager
-        if settings.headless:
-            self.gui = HeadlessGUIManager(self)
-        else:
-            self.gui = GUIManager(self)
+        # Set once the user requests the application to close
+        self.close_requested = asyncio.Event()
         self.points_stats: dict[int, ChannelPointsStats] = {}
         # Storing and watching channels
         self.channels: OrderedDict[int, Channel] = OrderedDict()
+        self._selected_channel_id: int | None = None
         self.watching_channel: AwaitableValue[Channel] = AwaitableValue()
         self._watching_task: asyncio.Task[None] | None = None
         self._watching_restart = asyncio.Event()
@@ -473,6 +471,9 @@ class Twitch:
         self.websocket = WebsocketPool(self)
         # Maintenance task
         self._mnt_task: asyncio.Task[None] | None = None
+        # User interface
+        self.countdown = MinuteCountdown(lambda: self.gui.progress.update_time())
+        self.gui: UserInterface = create_ui(self)
 
     async def get_session(self) -> aiohttp.ClientSession:
         if (session := self._session) is not None:
@@ -560,17 +561,36 @@ class Twitch:
 
     def close(self):
         """
+        Stops the miner. The user interface stays, so that the user can see why.
+        """
+        self.change_state(State.EXIT)
+
+    def request_close(self) -> None:
+        """
         Called when the application is requested to close by the user,
         usually by the console or application window being closed.
         """
-        self.change_state(State.EXIT)
+        self.close_requested.set()
+        self.close()
+
+    async def coro_unless_closed(self, coro: abc.Awaitable[_T]) -> _T:
+        # In Python 3.11, we need to explicitly wrap awaitables
+        tasks = [asyncio.ensure_future(coro), asyncio.ensure_future(self.close_requested.wait())]
+        done: set[asyncio.Task[Any]]
+        pending: set[asyncio.Task[Any]]
+        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in pending:
+            task.cancel()
+        if self.close_requested.is_set():
+            raise ExitRequest()
+        return await next(iter(done))
 
     def prevent_close(self):
         """
         Called when the application window has to be prevented from closing, even after the user
         closes it with X. Usually used solely to display tracebacks from the closing sequence.
         """
-        self.gui.prevent_close()
+        self.close_requested.clear()
 
     def print(self, message: str):
         """
@@ -657,7 +677,7 @@ class Twitch:
         while True:
             if self._state is State.IDLE:
                 if self.settings.dump:
-                    self.gui.close()
+                    self.request_close()
                     continue
                 self.gui.tray.change_icon("idle")
                 self.gui.status.update(_("gui", "status", "idle"))
@@ -760,6 +780,7 @@ class Twitch:
                 new_channels: set[Channel] = set(channels.values())
                 channels.clear()
                 self.gui.channels.clear()
+                self.select_channel(None)
                 # gather and add ACL channels from campaigns
                 # NOTE: we consider only campaigns that can be progressed
                 # NOTE: we use another set so that we can set them online separately
@@ -862,13 +883,13 @@ class Twitch:
                 )
             elif self._state is State.CHANNEL_SWITCH:
                 if self.settings.dump:
-                    self.gui.close()
+                    self.request_close()
                     continue
                 self.gui.status.update(_("gui", "status", "switching"))
                 # Change into the selected channel, stay in the watching channel,
                 # or select a new channel that meets the required conditions
                 new_watching = None
-                selected_channel = self.gui.channels.get_selection()
+                selected_channel = self.selected_channel
                 if selected_channel is not None and self.can_watch(selected_channel):
                     # selected channel is checked first, and set as long as we can watch it
                     new_watching = selected_channel
@@ -930,7 +951,7 @@ class Twitch:
                 logger.log(CALL, f"Watch requested failed for channel: {channel.name}")
             # wait ~20 seconds for a progress update
             await asyncio.sleep(20)
-            if self.gui.progress.minute_almost_done():
+            if self.countdown.almost_done:
                 # If the previous update was more than ~60s ago, and the progress tracker
                 # isn't counting down anymore, that means Twitch has temporarily
                 # stopped reporting drop's progress. To ensure the timer keeps at least somewhat
@@ -1224,13 +1245,32 @@ class Twitch:
                         f" / {total} channels",
                     )
 
+    @property
+    def selected_channel(self) -> Channel | None:
+        if self._selected_channel_id is None:
+            return None
+        return self.channels.get(self._selected_channel_id)
+
+    def select_channel(self, channel_id: int | None) -> None:
+        """
+        Sets the channel the user prefers. It's used on the next channel switch, if possible.
+        """
+        self._selected_channel_id = channel_id
+
+    def display_drop(
+        self, drop: TimedDrop, *, countdown: bool = True, subone: bool = False
+    ) -> None:
+        self.countdown.show(drop, countdown=countdown, subone=subone)
+        self.gui.display_drop(drop)
+
     def stop_watching(self):
+        self.countdown.show(None)
         self.gui.clear_drop()
         self.watching_channel.clear()
         self.gui.channels.clear_watching()
 
     def restart_watching(self):
-        self.gui.progress.stop_timer()
+        self.countdown.stop()
         self._watching_restart.set()
 
     @task_wrapper
@@ -1456,6 +1496,23 @@ class Twitch:
         await self._auth_state.validate()
         return self._auth_state
 
+    @task_wrapper
+    async def logout(self) -> None:
+        auth_state = await self.get_auth()
+        async with self.request(
+            "POST",
+            "https://id.twitch.tv/oauth2/revoke",
+            data={
+                "client_id": self._client_type.CLIENT_ID,
+                "token": auth_state.access_token,
+            }
+        ) as response:
+            if response.status == 200:
+                auth_state.invalidate(delete_cookies=True)
+            else:
+                logger.error(f"Failed to invalidate the auth token: {response.status}")
+        self.change_state(State.RESTART)
+
     @asynccontextmanager
     async def request(
         self, method: str, url: URL | str, *, invalidate_after: datetime | None = None, **kwargs
@@ -1468,7 +1525,7 @@ class Twitch:
         session_timeout = timedelta(seconds=session.timeout.total or 0)
         backoff = ExponentialBackoff(maximum=3*60)
         for delay in backoff:
-            if self.gui.close_requested:
+            if self.close_requested.is_set():
                 raise ExitRequest()
             elif (
                 invalidate_after is not None
@@ -1478,7 +1535,7 @@ class Twitch:
                 raise RequestInvalid()
             try:
                 response: aiohttp.ClientResponse | None = None
-                response = await self.gui.coro_unless_closed(
+                response = await self.coro_unless_closed(
                     session.request(method, url, **kwargs)
                 )
                 assert response is not None
@@ -1505,7 +1562,7 @@ class Twitch:
                 if response is not None:
                     response.release()
             with suppress(asyncio.TimeoutError):
-                await asyncio.wait_for(self.gui.wait_until_closed(), timeout=delay)
+                await asyncio.wait_for(self.close_requested.wait(), timeout=delay)
 
     async def fetch_image(self, url: str) -> bytes | None:
         """
@@ -1746,7 +1803,7 @@ class Twitch:
             status_update(
                 _("gui", "status", "adding_campaigns").format(counter=f"({i}/{len(campaigns)})")
             )
-            if self.gui.close_requested:
+            if self.close_requested.is_set():
                 raise ExitRequest()
         logger.info(f"Campaigns displayed in {time() - display_start:.2f}s")
         self._mnt_triggers.extend(sorted(switch_triggers))

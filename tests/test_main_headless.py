@@ -17,7 +17,7 @@ import pytest
 
 import twitch as twitch_module
 from exceptions import CaptchaRequired
-from gui import HeadlessGUIManager, status_logger
+from headless import HeadlessGUIManager, status_logger
 
 ROOT = Path(__file__).resolve().parent.parent
 MAIN = ROOT / "main.py"
@@ -50,8 +50,8 @@ def stub_twitch(monkeypatch):
 
     original_init = twitch_module.Twitch.__init__
 
-    def init(self, settings):
-        original_init(self, settings)
+    def init(self, settings, create_ui):
+        original_init(self, settings, create_ui)
         calls["gui_types"].append(type(self.gui))
 
     async def run(self):

@@ -324,7 +324,7 @@ class TimedDrop(BaseDrop):
         return result
 
     def display(self, *, countdown: bool = True, subone: bool = False):
-        self._twitch.gui.display_drop(self, countdown=countdown, subone=subone)
+        self._twitch.display_drop(self, countdown=countdown, subone=subone)
 
     def update_minutes(self, new_minutes: int):
         delta: int = new_minutes - self.real_current_minutes

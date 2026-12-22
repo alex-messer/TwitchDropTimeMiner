@@ -1,4 +1,4 @@
-"""FollowerTab._refresh, exercised without creating any Tk widgets."""
+"""FollowerTracker, together with the rows FollowerTab makes out of it, without any Tk widgets."""
 from __future__ import annotations
 
 import asyncio
@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from gui import FollowerTab
+from followers import FollowerTracker
 
 
 def make_channel(channel_id: int, login: str) -> SimpleNamespace:
@@ -58,9 +59,7 @@ def tab():
     tab._manager = SimpleNamespace(_twitch=twitch)
     tab._status_label = MagicMock(name="status_label")
     tab._table = FakeTable()
-    tab._baseline_points = {}
-    tab._prev_values = {}
-    tab._last_change = {}
+    tab._tracker = FollowerTracker(twitch, tab)
     tab._urls = {}
     tab._sort_column = None
     tab._sort_reverse = False
@@ -87,7 +86,7 @@ def test_refresh_lists_live_channels_with_points(tab):
         return {"alice": 1500, "bob": 0}[login]
 
     setup_twitch(tab, ["alice", "bob"], get_points)
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
     alice = tab._table.rows["alice"]
     assert alice["channel"] == "Alice"
@@ -108,10 +107,10 @@ def test_channels_are_shown_before_their_points(tab):
             return 100
 
         setup_twitch(tab, ["alice"], get_points)
-        task = asyncio.create_task(tab._refresh())
+        task = asyncio.create_task(tab._tracker.refresh())
         await asyncio.sleep(0.01)
         assert tab._table.rows["alice"]["channel"] == "Alice"
-        assert "points" not in tab._table.rows["alice"]
+        assert tab._table.rows["alice"]["points"] == ""
         release.set()
         await task
         assert tab._table.rows["alice"]["points"] == "100"
@@ -125,13 +124,13 @@ def test_slow_channel_does_not_hold_back_others(tab):
             await asyncio.sleep(30)
         return 100
 
-    tab._REFRESH_TIMEOUT = 0.1
+    tab._tracker.REFRESH_TIMEOUT = 0.1
     setup_twitch(tab, ["slow", "alice", "bob"], get_points)
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
     assert tab._table.rows["alice"]["points"] == "100"
     assert tab._table.rows["bob"]["points"] == "100"
-    assert "points" not in tab._table.rows["slow"]
+    assert tab._table.rows["slow"]["points"] == ""
     assert status_text(tab) == "Refresh timed out, retrying..."
 
 
@@ -147,9 +146,9 @@ def test_points_requests_are_limited(tab):
         return 100
 
     setup_twitch(tab, [f"channel{i}" for i in range(20)], get_points)
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
-    assert peak == tab._MAX_PARALLEL
+    assert peak == tab._tracker.MAX_PARALLEL
     assert all(row["points"] == "100" for row in tab._table.rows.values())
 
 
@@ -160,10 +159,10 @@ def test_second_refresh_shows_changes_and_removes_offline_channels(tab):
         return points[login]
 
     setup_twitch(tab, ["alice", "bob"], get_points)
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
     points["alice"] = 150
     setup_twitch(tab, ["alice"], get_points)
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
     assert list(tab._table.rows) == ["alice"]
     assert tab._table.rows["alice"]["change"] == "+50"
@@ -175,9 +174,9 @@ def test_refresh_reports_timeout(tab):
     async def get_channels():
         await asyncio.sleep(30)
 
-    tab._REFRESH_TIMEOUT = 0.01
+    tab._tracker.REFRESH_TIMEOUT = 0.01
     tab._manager._twitch.get_followed_live_channels = get_channels
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
     assert status_text(tab) == "Refresh timed out, retrying..."
     assert not tab._table.rows
@@ -188,7 +187,7 @@ def test_refresh_shows_api_error(tab):
         raise Exception("Twitch API 401: nope")
 
     tab._manager._twitch.get_followed_live_channels = get_channels
-    asyncio.run(tab._refresh())
+    asyncio.run(tab._tracker.refresh())
 
     assert status_text(tab) == "Twitch API 401: nope"
     assert not tab._table.rows

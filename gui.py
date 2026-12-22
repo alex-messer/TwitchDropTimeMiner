@@ -1,28 +1,25 @@
 from __future__ import annotations
 
-import os
 import re
 import sys
-import shlex
 import ctypes
 import asyncio
 import logging
-import plistlib
 import tkinter as tk
 from time import time
 from pathlib import Path
 from collections import abc
-from textwrap import dedent
 from math import log10, ceil
 from dataclasses import dataclass
 from tkinter.font import Font, nametofont
 from functools import partial, cached_property
 from datetime import datetime, timedelta, timezone
 from tkinter import Tk, ttk, StringVar, DoubleVar, IntVar
-from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TextIO, TYPE_CHECKING
+from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TYPE_CHECKING
 
 from yarl import URL
 from PIL import Image as Image_module
+from PIL.ImageTk import PhotoImage
 
 if sys.platform == "win32":
     import win32api
@@ -34,13 +31,12 @@ if sys.platform == "darwin":
 
 from translate import _
 from cache import ImageCache
-from exceptions import MinerException, ExitRequest
-from utils import resource_path, set_root_icon, webopen, task_wrapper, Game, _T
+from tray import TrayIcon
+from followers import FollowerTracker
+from autostart import Autostart
+from utils import resource_path, webopen, Game, _T
 from constants import (
     MAX_INT,
-    SELF_PATH,
-    IS_PACKAGED,
-    SCRIPTS_PATH,
     WINDOW_TITLE,
     LOGGING_LEVELS,
     MAX_WEBSOCKETS,
@@ -49,16 +45,14 @@ from constants import (
     State,
     PriorityMode,
 )
-if sys.platform == "win32":
-    from registry import RegistryKey, ValueType, ValueNotFound
 
 
 if TYPE_CHECKING:
-    import pystray
-
     from twitch import Twitch
     from channel import Channel
     from settings import Settings
+    from cache import ImageHash, ImageSize
+    from followers import FollowedChannel
     from constants import URLType
     from inventory import DropsCampaign, TimedDrop
 
@@ -66,6 +60,50 @@ if TYPE_CHECKING:
 logger = logging.getLogger("TwitchDrops")
 TK_PADDING = Union[int, Tuple[int, int], Tuple[int, int, int], Tuple[int, int, int, int]]
 DIGITS = ceil(log10(WS_TOPICS_LIMIT))
+
+
+def set_root_icon(root: tk.Tk, image_path: Path | str) -> None:
+    with Image_module.open(image_path) as image:
+        icon_photo = PhotoImage(master=root, image=image)
+    root.iconphoto(True, icon_photo)  # type: ignore[arg-type]
+    # keep a reference to the PhotoImage to avoid the ResourceWarning
+    root._icon_image = icon_photo  # type: ignore[attr-defined]
+
+
+class PhotoCache:
+    """Converts the cached images into the ones Tkinter can display."""
+
+    def __init__(self, root: tk.Tk, images: ImageCache) -> None:
+        self._root = root
+        self._images = images
+        self._photos: dict[tuple[ImageHash, ImageSize], PhotoImage] = {}
+        self._placeholders: dict[ImageSize, PhotoImage] = {}
+
+    def save(self, *, force: bool = False) -> None:
+        self._images.save(force=force)
+
+    def _placeholder(self, size: ImageSize) -> PhotoImage:
+        if size not in self._placeholders:
+            self._placeholders[size] = PhotoImage(
+                master=self._root, image=Image_module.new("RGBA", size, (0, 0, 0, 0))
+            )
+        return self._placeholders[size]
+
+    async def get(self, url: URLType, size: ImageSize) -> PhotoImage:
+        """
+        Returns an empty placeholder if the image isn't available.
+        """
+        img_hash = self._images.lookup(url)
+        if img_hash is not None and (img_hash, size) in self._photos:
+            return self._photos[img_hash, size]
+        result = await self._images.get(url, size)
+        if result is None:
+            return self._placeholder(size)
+        img_hash, image = result
+        # different URLs can lead to the same image
+        if (img_hash, size) not in self._photos:
+            self._photos[img_hash, size] = PhotoImage(master=self._root, image=image)
+        return self._photos[img_hash, size]
 
 
 ######################
@@ -566,7 +604,7 @@ class LoginForm:
         self._confirm.clear()
         try:
             self._button.config(state="normal")
-            await self._manager.coro_unless_closed(self._confirm.wait())
+            await self._manager._twitch.coro_unless_closed(self._confirm.wait())
         finally:
             self._button.config(state="disabled")
 
@@ -607,6 +645,9 @@ class LoginForm:
         await asyncio.sleep(4)
         webopen(page_url)
 
+    def set_can_logout(self, can_logout: bool) -> None:
+        self._manager.help.set_can_logout(can_logout)
+
     def update(self, status: str, user_id: int | None):
         if user_id is not None:
             user_str = str(user_id)
@@ -637,7 +678,6 @@ class _ProgressVars(TypedDict):
 
 class CampaignProgress:
     BAR_LENGTH = 420
-    ALMOST_DONE_SECONDS = 10
 
     def __init__(self, manager: GUIManager, master: ttk.Widget):
         self._manager = manager
@@ -701,71 +741,30 @@ class CampaignProgress:
             maximum=1,
             variable=self._vars["drop"]["progress"],
         ).grid(column=0, row=10, columnspan=2)
-        self._drop: TimedDrop | None = None
-        self._seconds: int = 0
-        self._timer_task: asyncio.Task[None] | None = None
         self.display(None)
 
-    def _divmod(self, minutes: int) -> tuple[int, int]:
-        if self._seconds < 60 and minutes > 0:
-            minutes -= 1
+    @staticmethod
+    def _format_time(seconds: int) -> str:
+        minutes, seconds = divmod(seconds, 60)
         hours, minutes = divmod(minutes, 60)
-        return (hours, minutes)
-
-    def _update_time(self, seconds: int | None = None):
-        if seconds is not None:
-            self._seconds = seconds
-        drop = self._drop
-        if drop is not None:
-            drop_minutes = drop.remaining_minutes
-            campaign_minutes = drop.campaign.remaining_minutes
-        else:
-            drop_minutes = 0
-            campaign_minutes = 0
-        drop_vars: _DropVars = self._vars["drop"]
-        campaign_vars: _CampaignVars = self._vars["campaign"]
-        dseconds = self._seconds % 60
-        hours, minutes = self._divmod(drop_minutes)
-        drop_vars["remaining"].set(
-            _("gui", "progress", "remaining").format(time=f"{hours:>2}:{minutes:02}:{dseconds:02}")
-        )
-        hours, minutes = self._divmod(campaign_minutes)
-        campaign_vars["remaining"].set(
-            _("gui", "progress", "remaining").format(time=f"{hours:>2}:{minutes:02}:{dseconds:02}")
+        return _("gui", "progress", "remaining").format(
+            time=f"{hours:>2}:{minutes:02}:{seconds:02}"
         )
 
-    async def _timer_loop(self):
-        self._update_time(60)
-        while self._seconds > 0:
-            await asyncio.sleep(1)
-            self._seconds -= 1
-            self._update_time()
-        self._timer_task = None
+    def update_time(self) -> None:
+        countdown = self._manager._twitch.countdown
+        drop = countdown.drop
+        drop_minutes = drop.remaining_minutes if drop is not None else 0
+        campaign_minutes = drop.campaign.remaining_minutes if drop is not None else 0
+        self._vars["drop"]["remaining"].set(self._format_time(countdown.remaining(drop_minutes)))
+        self._vars["campaign"]["remaining"].set(
+            self._format_time(countdown.remaining(campaign_minutes))
+        )
 
-    def start_timer(self):
-        if self._timer_task is None:
-            if self._drop is None or self._drop.remaining_minutes <= 0:
-                # if we're starting the timer at 0 drop minutes,
-                # all we need is a single instant time update setting seconds to 60,
-                # to avoid substracting a minute from campaign minutes
-                self._update_time(60)
-            else:
-                self._timer_task = asyncio.create_task(self._timer_loop())
-
-    def stop_timer(self):
-        if self._timer_task is not None:
-            self._timer_task.cancel()
-            self._timer_task = None
-
-    def minute_almost_done(self) -> bool:
-        # already or almost done
-        return self._timer_task is None or self._seconds <= self.ALMOST_DONE_SECONDS
-
-    def display(self, drop: TimedDrop | None, *, countdown: bool = True, subone: bool = False):
-        self._drop = drop
+    def display(self, drop: TimedDrop | None) -> None:
         vars_drop = self._vars["drop"]
         vars_campaign = self._vars["campaign"]
-        self.stop_timer()
+        self.update_time()
         if drop is None:
             # clear the drop display
             vars_drop["rewards"].set("...")
@@ -775,7 +774,6 @@ class CampaignProgress:
             vars_campaign["game"].set("...")
             vars_campaign["progress"].set(0.0)
             vars_campaign["percentage"].set("-%")
-            self._update_time(0)
             return
         vars_drop["rewards"].set(drop.rewards_text())
         vars_drop["progress"].set(drop.progress)
@@ -787,17 +785,6 @@ class CampaignProgress:
         vars_campaign["percentage"].set(
             f"{campaign.progress:6.1%} ({campaign.claimed_drops}/{campaign.total_drops})"
         )
-        if countdown:
-            # restart our seconds update timer
-            self.start_timer()
-        elif subone:
-            # display the current remaining time at 0 seconds (after substracting the minute)
-            # this is because the watch loop will substract this minute
-            # right after the first watch payload returns with a time update
-            self._update_time(0)
-        else:
-            # display full time with no substracting
-            self._update_time(60)
 
 
 class ConsoleOutput:
@@ -957,6 +944,7 @@ class ChannelList:
             self._buttons["switch"].config(state="normal")
         else:
             self._buttons["switch"].config(state="disabled")
+        self._manager._twitch.select_channel(int(selection[0]) if selection else None)
 
     def _measure(self, text: str) -> int:
         # we need this because columns have 9-10 pixels of padding that cuts text off
@@ -1014,14 +1002,6 @@ class ChannelList:
         iid = channel.iid
         self._table.item(iid, tags="watching")
         self._table.see(iid)
-
-    def get_selection(self) -> Channel | None:
-        if not self._channel_map:
-            return None
-        selection = self._table.selection()
-        if not selection:
-            return None
-        return self._channel_map[selection[0]]
 
     def clear_selection(self):
         self._table.selection_set('')
@@ -1082,20 +1062,13 @@ class ChannelList:
 
 class FollowerTab:
     _TAB_INDEX = 2
-    _REFRESH_INTERVAL = 60  # seconds between auto-refreshes
-    _REFRESH_TIMEOUT = 45  # seconds before a single refresh is given up on
-    _MAX_PARALLEL = 3  # points requests running at once
     _NUMERIC_COLUMNS = frozenset((
         "viewers", "points", "change", "earned", "claimed", "streak",
     ))
 
     def __init__(self, manager: GUIManager, master: ttk.Widget):
         self._manager = manager
-        self._refresh_task: asyncio.Task[None] | None = None
-        self._auto_refresh_task: asyncio.Task[None] | None = None
-        self._baseline_points: dict[str, int] = {} 
-        self._prev_values: dict[str, tuple[int, int, int]] = {}
-        self._last_change: dict[str, str] = {}
+        self._tracker = FollowerTracker(manager._twitch, self)
         self._urls: dict[str, str] = {}
         self._sort_column: str | None = None
         self._sort_reverse: bool = False
@@ -1110,7 +1083,7 @@ class FollowerTab:
         ttk.Button(
             header,
             text=_("gui", "followers", "refresh"),
-            command=self._do_refresh,
+            command=self._tracker.request_refresh,
         ).grid(column=1, row=0, padx=(8, 0))
         self._status_label = ttk.Label(header, text="")
         self._status_label.grid(column=2, row=0, padx=(8, 0))
@@ -1177,16 +1150,11 @@ class FollowerTab:
             table.heading(col, command=partial(self._sort_by, col))
         table.bind("<Double-1>", self._on_row_double_click)
 
-        self._auto_refresh_task = asyncio.create_task(self._auto_refresh())
+        self._tracker.start()
 
     def _on_tab_switched(self, event: tk.Event[ttk.Notebook]) -> None:
         if self._manager.tabs.current_tab() == self._TAB_INDEX:
-            self._do_refresh()
-
-    def _do_refresh(self) -> None:
-        if self._refresh_task is not None and not self._refresh_task.done():
-            return
-        self._refresh_task = asyncio.create_task(self._refresh())
+            self._tracker.request_refresh()
 
     def _on_row_double_click(self, event: tk.Event[ttk.Treeview]) -> None:
         iid = self._table.identify_row(event.y)
@@ -1220,257 +1188,61 @@ class FollowerTab:
         self._sort_column = col
         self._sort_reverse = reverse
 
-    async def _auto_refresh(self) -> None:
-        self._do_refresh()
-        while True:
-            await asyncio.sleep(self._REFRESH_INTERVAL)
-            self._do_refresh()
+    def set_status(self, text: str) -> None:
+        self._status_label.config(text=text)
 
-    async def _refresh(self) -> None:
-        self._status_label.config(text=_("gui", "followers", "loading"))
-        twitch = self._manager._twitch
-
-        async def get_points(ch) -> int:
-            if twitch.settings.autoclaim_points:
-                stats = twitch.points_stats.get(ch.id)
-                if stats is not None and stats.balance > 0:
-                    return stats.balance
-            balance, _ = await twitch.get_points_context(ch._login)
-            return balance
-
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + self._REFRESH_TIMEOUT
-        try:
-            # NOTE: asyncio.timeout and TimeoutError being the same as asyncio.TimeoutError
-            # are both Python 3.11+, while 3.10 has to be supported too
-            channels = await asyncio.wait_for(
-                twitch.get_followed_live_channels(), self._REFRESH_TIMEOUT
-            )
-        except asyncio.TimeoutError:
-            self._status_label.config(text="Refresh timed out, retrying...")
-            return
-        except Exception as exc:
-            self._status_label.config(text=str(exc) or "Error")
-            return
-
-        # show the channels right away, their points are filled in as they arrive
-        self._remove_missing({channel._login for channel in channels})
-        for channel in channels:
-            self._show_channel(channel)
-        self._restore_sort()
-        if not channels:
-            self._status_label.config(text=_("gui", "followers", "no_live"))
-            return
-
-        # NOTE: The GQL rate limit is shared with the miner,
-        # so requesting everything at once would make it wait for all of the channels here
-        semaphore = asyncio.Semaphore(self._MAX_PARALLEL)
-
-        async def load_points(channel: Channel) -> None:
-            async with semaphore:
-                points = await get_points(channel)
-            self._show_points(channel, points)
-
-        tasks = [asyncio.create_task(load_points(channel)) for channel in channels]
-        try:
-            done, pending = await asyncio.wait(tasks, timeout=max(deadline - loop.time(), 0))
-        finally:
-            for task in tasks:
-                task.cancel()
-        self._restore_sort()
-        errors = [exc for task in done if (exc := task.exception()) is not None]
-        if errors:
-            self._status_label.config(text=str(errors[0]) or "Error")
-        elif pending:
-            self._status_label.config(text="Refresh timed out, retrying...")
-        else:
-            now = datetime.now().strftime("%H:%M:%S")
-            self._status_label.config(
-                text=_("gui", "followers", "last_updated").format(time=now)
-            )
-
-    def _restore_sort(self) -> None:
+    def refreshed(self) -> None:
         if self._sort_column is not None:
             self._resort(self._sort_column, self._sort_reverse)
 
-    def _remove_missing(self, logins: set[str]) -> None:
-        for iid in self._table.get_children():
-            if iid not in logins:
-                self._table.delete(iid)
-                self._prev_values.pop(iid, None)
-                self._last_change.pop(iid, None)
-                self._urls.pop(iid, None)
+    def remove_channel(self, login: str) -> None:
+        self._table.delete(login)
+        self._urls.pop(login, None)
 
-    def _show_channel(self, channel: Channel) -> None:
-        # updates everything besides the points
+    def show_channel(self, channel: FollowedChannel) -> None:
         table = self._table
-        login = channel._login
-        self._urls[login] = str(channel.url)
+        login = channel.login
+        self._urls[login] = channel.url
+        change = channel.change
         values = {
             "channel": channel.name,
-            "game": str(channel.game or ""),
+            "game": channel.game,
             "viewers": f"{channel.viewers:,}" if channel.viewers is not None else "",
-            "title": channel._stream.title if channel._stream is not None else "",
+            "title": channel.title,
+            "points": f"{channel.points:,}" if channel.points else "",
+            "change": "" if change is None else f"{change:+,}" if change else "•",
+            "earned": f"+{channel.earned:,}" if channel.earned > 0 else "",
+            "claimed": str(channel.claimed) if channel.claimed else "",
+            "streak": f"+{channel.streak:,}" if channel.streak else "",
         }
         if not table.exists(login):
             table.insert("", "end", iid=login)
         for column, value in values.items():
             table.set(login, column, value)
-
-    def _show_points(self, channel: Channel, points: int) -> None:
-        table = self._table
-        login = channel._login
-        earned = points - self._baseline_points.setdefault(login, points)
-        stats = self._manager._twitch.points_stats.get(channel.id)
-        claimed = stats.claimed if stats is not None else 0
-        streak = stats.streak_points if stats is not None else 0
-        previous = self._prev_values.get(login)
-        self._prev_values[login] = (points, claimed, streak)
-        changed = previous is not None and previous != (points, claimed, streak)
-        if changed:
-            delta = points - previous[0]
-            self._last_change[login] = f"{delta:+,}" if delta else "•"
-        values = {
-            "points": f"{points:,}" if points else "",
-            "change": self._last_change.get(login, ""),
-            "earned": f"+{earned:,}" if earned > 0 else "",
-            "claimed": str(claimed) if claimed else "",
-            "streak": f"+{streak:,}" if streak else "",
-        }
-        for column, value in values.items():
-            table.set(login, column, value)
-        table.item(login, tags=("changed",) if changed else ())
+        table.item(login, tags=("changed",) if channel.changed else ())
 
 
-class TrayIcon:
-    TITLE = "Twitch Drops Miner"
+class WindowTray(TrayIcon):
+    """The tray icon, which is visible only while the window isn't."""
 
     def __init__(self, manager: GUIManager, master: ttk.Widget):
-        self._manager = manager
-        self.icon: pystray.Icon | None = None  # type: ignore[unused-ignore]
-        self._icon_images: dict[str, Image_module.Image] = {
-            "pickaxe": Image_module.open(resource_path("icons/pickaxe.ico")),
-            "active": Image_module.open(resource_path("icons/active.ico")),
-            "idle": Image_module.open(resource_path("icons/idle.ico")),
-            "error": Image_module.open(resource_path("icons/error.ico")),
-            "maint": Image_module.open(resource_path("icons/maint.ico")),
-        }
-        self._icon_state: str = "pickaxe"
-        self._button = ttk.Button(master, command=self.minimize, text=_("gui", "tray", "minimize"))
-
-        # Hides Tray button for macOS
-        if sys.platform != "darwin":
-            self._button.grid(column=0, row=0, sticky="ne")
-
-    def __del__(self) -> None:
-        self.stop()
-        for icon_image in self._icon_images.values():
-            icon_image.close()
-
-    def _shorten(self, text: str, by_len: int, min_len: int) -> str:
-        if (text_len := len(text)) <= min_len + 3 or by_len <= 0:
-            # cannot shorten
-            return text
-        return text[:-min(by_len + 3, text_len - min_len)] + "..."
-
-    def get_title(self, drop: TimedDrop | None) -> str:
-        if drop is None:
-            return self.TITLE
-        campaign = drop.campaign
-        title_parts: list[str] = [
-            f"{self.TITLE}\n",
-            f"{campaign.game.name}\n",
-            drop.rewards_text(),
-            f" {drop.progress:.1%} ({campaign.claimed_drops}/{campaign.total_drops})"
-        ]
-        min_len: int = 30
-        max_len: int = 127
-        missing_len = len(''.join(title_parts)) - max_len
-        if missing_len > 0:
-            # try shortening the reward text
-            title_parts[2] = self._shorten(title_parts[2], missing_len, min_len)
-            missing_len = len(''.join(title_parts)) - max_len
-        if missing_len > 0:
-            # try shortening the game name
-            title_parts[1] = self._shorten(title_parts[1], missing_len, min_len)
-            missing_len = len(''.join(title_parts)) - max_len
-        if missing_len > 0:
-            raise MinerException(f"Title couldn't be shortened: {''.join(title_parts)}")
-        return ''.join(title_parts)
-
-    def _start(self):
-        # Imported here instead of at the module level, because on Linux importing pystray can
-        # require a display, which isn't available when running with --headless on a server.
-        import pystray
-
-        loop = asyncio.get_running_loop()
-        drop = self._manager.progress._drop
-
-        # we need this because tray icon lives in a separate thread
-        def bridge(func):
-            return lambda: loop.call_soon_threadsafe(func)
-
-        menu = pystray.Menu(
-            pystray.MenuItem(_("gui", "tray", "show"), bridge(self.restore), default=True),
-            pystray.Menu.SEPARATOR,
-            pystray.MenuItem(_("gui", "tray", "quit"), bridge(self.quit)),
+        super().__init__(
+            manager._twitch.settings, on_show=self.restore, on_quit=manager.close
         )
-        self.icon = pystray.Icon(
-            "twitch_miner", self._icon_images[self._icon_state], self.get_title(drop), menu
-        )
-        # self.icon.run_detached()
-        loop.run_in_executor(None, self.icon.run)
+        self._root = manager._root
+        if self.SUPPORTED:
+            ttk.Button(
+                master, command=self.minimize, text=_("gui", "tray", "minimize")
+            ).grid(column=0, row=0, sticky="ne")
 
-    def stop(self):
-        if self.icon is not None:
-            self.icon.stop()
-            self.icon = None
+    def minimize(self) -> None:
+        if self.SUPPORTED:
+            self.show()
+            self._root.withdraw()
 
-    def quit(self):
-        self._manager.close()
-
-    def minimize(self):
-        if sys.platform == "darwin":
-            return
-        if self.icon is None:
-            self._start()
-        else:
-            self.icon.visible = True
-        self._manager._root.withdraw()
-
-    def restore(self):
-        if self.icon is not None:
-            # self.stop()
-            self.icon.visible = False
-        self._manager._root.deiconify()
-
-    def notify(
-        self, message: str, title: str | None = None, duration: float = 10
-    ) -> asyncio.Task[None] | None:
-        # do nothing if the user disabled notifications
-        if not self._manager._twitch.settings.tray_notifications:
-            return None
-        if self.icon is not None:
-            icon = self.icon  # nonlocal scope bind
-
-            async def notifier():
-                icon.notify(message, title)
-                await asyncio.sleep(duration)
-                icon.remove_notification()
-
-            return asyncio.create_task(notifier())
-        return None
-
-    def update_title(self, drop: TimedDrop | None):
-        if self.icon is not None:
-            self.icon.title = self.get_title(drop)
-
-    def change_icon(self, state: str):
-        if state not in self._icon_images:
-            raise ValueError("Invalid icon state")
-        self._icon_state = state
-        if self.icon is not None:
-            self.icon.icon = self._icon_images[state]
+    def restore(self) -> None:
+        self.hide()
+        self._root.deiconify()
 
 
 class Notebook:
@@ -1506,7 +1278,7 @@ class InventoryOverview:
 
     def __init__(self, manager: GUIManager, master: ttk.Widget):
         self._manager = manager
-        self._cache: ImageCache = manager._cache
+        self._cache: PhotoCache = manager._cache
         self._settings: Settings = manager._twitch.settings
         self._filters = {
             "not_linked": IntVar(
@@ -1871,12 +1643,9 @@ class InventoryOverview:
 def proxy_validate(entry: PlaceholderEntry, settings: Settings) -> bool:
     raw_url = entry.get().strip()
     entry.replace(raw_url)
-    url = URL(raw_url)
-    valid = url.host is not None and url.port is not None
+    valid = settings.set_proxy(raw_url)
     if not valid:
         entry.clear()
-        url = URL()
-    settings.proxy = url
     return valid
 
 
@@ -1895,9 +1664,6 @@ class _SettingsVars(TypedDict):
 
 
 class SettingsPanel:
-    AUTOSTART_NAME: str = "TwitchDropsMiner"
-    AUTOSTART_KEY: str = "HKCU/Software/Microsoft/Windows/CurrentVersion/Run"
-
     @cached_property
     def PRIORITY_MODES(self) -> dict[PriorityMode, str]:
         # NOTE: Translation calls have to be deferred here,
@@ -1913,6 +1679,7 @@ class SettingsPanel:
     def __init__(self, manager: GUIManager, master: ttk.Widget):
         self._manager = manager
         self._settings: Settings = manager._twitch.settings
+        self._autostart = Autostart(self._settings)
         priority_mode = self._settings.priority_mode
         if priority_mode not in self.PRIORITY_MODES:
             priority_mode = PriorityMode.PRIORITY_ONLY
@@ -1973,7 +1740,7 @@ class SettingsPanel:
         ttk.Checkbutton(
             checkboxes_frame, variable=self._vars["autostart"], command=self.update_autostart
         ).grid(column=1, row=irow, sticky="w")
-        self._vars["autostart"].set(self._query_autostart())
+        self._vars["autostart"].set(self._autostart.is_enabled())
         if sys.platform != "darwin":
             ttk.Label(
                 checkboxes_frame, text=_("gui", "settings", "general", "tray")
@@ -2204,109 +1971,9 @@ class SettingsPanel:
         self._settings.dark_mode = bool(self._vars["dark_mode"].get())
         self._manager.apply_theme(self._settings.dark_mode)
 
-    def _get_self_path(self) -> str:
-        # NOTE: we need double quotes in case the path contains spaces
-        return f'"{SELF_PATH.resolve()!s}"'
-
-    def _get_autostart_path(self) -> str:
-        flags: list[str] = []
-        # if applicable, include the current logging level as well
-        for lvl_idx, lvl_value in LOGGING_LEVELS.items():
-            if lvl_value == self._settings.logging_level:
-                if lvl_idx > 0:
-                    flags.append(f"-{'v' * lvl_idx}")
-                break
-        if self._vars["tray"].get():
-            flags.append("--tray")
-        if not IS_PACKAGED:
-            # non-packaged autostart has to be done through the venv path pythonw
-            return f"\"{SCRIPTS_PATH / 'pythonw'!s}\" {self._get_self_path()} {' '.join(flags)}"
-        return f"{self._get_self_path()} {' '.join(flags)}"
-
-    def _get_linux_autostart_filepath(self) -> Path:
-        autostart_folder: Path = Path("~/.config/autostart").expanduser()
-        if (config_home := os.environ.get("XDG_CONFIG_HOME")) is not None:
-            config_autostart: Path = Path(config_home, "autostart").expanduser()
-            if config_autostart.exists():
-                autostart_folder = config_autostart
-        return autostart_folder / f"{self.AUTOSTART_NAME}.desktop"
-
-    def _get_mac_autostart_filepath(self) -> Path:
-        return Path(
-            Path.home(), f"Library/LaunchAgents/com.devilxd.{self.AUTOSTART_NAME.lower()}.plist"
-        )
-
-    def _query_autostart(self) -> bool:
-        if sys.platform == "win32":
-            with RegistryKey(self.AUTOSTART_KEY, read_only=True) as key:
-                try:
-                    value_type, value = key.get(self.AUTOSTART_NAME)
-                except ValueNotFound:
-                    return False
-                # TODO: Consider deleting the old value to avoid autostart errors
-                return (
-                    value_type is ValueType.REG_SZ
-                    and self._get_self_path() in value
-                )
-        elif sys.platform == "linux":
-            autostart_file: Path = self._get_linux_autostart_filepath()
-            if not autostart_file.exists():
-                return False
-            with autostart_file.open('r', encoding="utf8") as file:
-                # TODO: Consider deleting the old file to avoid autostart errors
-                return self._get_self_path() in file.read()
-        elif sys.platform == "darwin":
-            plist_file = self._get_mac_autostart_filepath()
-            if not plist_file.exists():
-                return False
-            with plist_file.open('r', encoding="utf8") as file:
-                return str(SELF_PATH.resolve()) in file.read()
-
     def update_autostart(self) -> None:
-        enabled = bool(self._vars["autostart"].get())
         self._settings.autostart_tray = bool(self._vars["tray"].get())
-        if sys.platform == "win32":
-            if enabled:
-                with RegistryKey(self.AUTOSTART_KEY) as key:
-                    key.set(
-                        self.AUTOSTART_NAME,
-                        ValueType.REG_SZ,
-                        self._get_autostart_path(),
-                    )
-            else:
-                with RegistryKey(self.AUTOSTART_KEY) as key:
-                    key.delete(self.AUTOSTART_NAME, silent=True)
-        elif sys.platform == "linux":
-            autostart_file: Path = self._get_linux_autostart_filepath()
-            if enabled:
-                file_contents: str = dedent(
-                    f"""
-                    [Desktop Entry]
-                    Type=Application
-                    Name=Twitch Drops Miner
-                    Description=Mine timed drops on Twitch
-                    Exec=sh -c '{self._get_autostart_path()}'
-                    """
-                )
-                with autostart_file.open('w', encoding="utf8") as file:
-                    file.write(file_contents)
-            else:
-                autostart_file.unlink(missing_ok=True)
-        elif sys.platform == "darwin":
-            plist_file = self._get_mac_autostart_filepath()
-
-            if enabled:
-                command_parts = shlex.split(self._get_autostart_path())
-                plist_data = {
-                    "Label": f"com.devilxd.{self.AUTOSTART_NAME.lower()}",
-                    "ProgramArguments": command_parts,
-                    "RunAtLoad": True,
-                }
-                plist_file.parent.mkdir(parents=True, exist_ok=True)
-                with plist_file.open("wb") as file:
-                    plistlib.dump(plist_data, file)
-            else:
-                plist_file.unlink(missing_ok=True)
+        self._autostart.set_enabled(bool(self._vars["autostart"].get()))
 
     def update_excluded_choices(self) -> None:
         self._exclude_entry.config(
@@ -2530,25 +2197,12 @@ class HelpTab:
         )
         self._invalidate_button.grid(column=1, row=0)
 
+    def set_can_logout(self, can_logout: bool) -> None:
+        self._invalidate_button.config(state="normal" if can_logout else "disabled")
+
     def invalidate_token(self) -> None:
         # sync to async bridge
-        asyncio.create_task(task_wrapper(self._invalidate_token)())
-
-    async def _invalidate_token(self) -> None:
-        auth_state = await self._twitch.get_auth()
-        async with self._twitch.request(
-            "POST",
-            "https://id.twitch.tv/oauth2/revoke",
-            data={
-                "client_id": self._twitch._client_type.CLIENT_ID,
-                "token": auth_state.access_token,
-            }
-        ) as response:
-            if response.status == 200:
-                auth_state.invalidate(delete_cookies=True)
-            else:
-                logger.error(f"Failed to invalidate the auth token: {response.status}")
-        self._twitch.change_state(State.RESTART)
+        asyncio.create_task(self._twitch.logout())
 
 
 ##########################################
@@ -2560,7 +2214,6 @@ class GUIManager:
     def __init__(self, twitch: Twitch):
         self._twitch: Twitch = twitch
         self._poll_task: asyncio.Task[NoReturn] | None = None
-        self._close_requested = asyncio.Event()
         self._root = root = Tk(className=WINDOW_TITLE)
         # withdraw immediately to prevent the window from flashing
         self._root.withdraw()
@@ -2569,7 +2222,7 @@ class GUIManager:
         root.title(WINDOW_TITLE)  # window title
         root.bind_all("<KeyPress-Escape>", self.unfocus)  # pressing ESC unfocuses selection
         # Image cache for displaying images
-        self._cache = ImageCache(self)
+        self._cache = PhotoCache(root, ImageCache(twitch))
 
         # style adjustements
         self._style = style = ttk.Style(root)
@@ -2615,7 +2268,7 @@ class GUIManager:
         # Notebook
         self.tabs = Notebook(self, root_frame)
         # Tray icon - place after notebook so it draws on top of the tabs space
-        self.tray = TrayIcon(self, root_frame)
+        self.tray = WindowTray(self, root_frame)
         # Main tab
         main_frame = ttk.Frame(root_frame, padding=8)
         self.tabs.add_tab(main_frame, name=_("gui", "tabs", "main"))
@@ -2682,7 +2335,7 @@ class GUIManager:
             self._orig_theme_name = ''
         self.apply_theme(self._twitch.settings.dark_mode)
         # stay hidden in tray if needed, otherwise show the window when everything's ready
-        if self._twitch.settings.tray and sys.platform != "darwin":
+        if self._twitch.settings.tray and self.tray.SUPPORTED:
             # NOTE: this starts the tray icon thread
             self._root.after_idle(self.tray.minimize)
         else:
@@ -2722,36 +2375,15 @@ class GUIManager:
     def running(self) -> bool:
         return self._poll_task is not None
 
-    @property
-    def close_requested(self) -> bool:
-        return self._close_requested.is_set()
-
-    async def wait_until_closed(self):
-        # wait until the user closes the window
-        await self._close_requested.wait()
-
-    async def coro_unless_closed(self, coro: abc.Awaitable[_T]) -> _T:
-        # In Python 3.11, we need to explicitly wrap awaitables
-        tasks = [asyncio.ensure_future(coro), asyncio.ensure_future(self._close_requested.wait())]
-        done: set[asyncio.Task[Any]]
-        pending: set[asyncio.Task[Any]]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
-        if self._close_requested.is_set():
-            raise ExitRequest()
-        return await next(iter(done))
-
-    def prevent_close(self):
-        self._close_requested.clear()
+    async def wait_until_dismissed(self) -> None:
+        # the window stays open until the user closes it
+        await self._twitch.close_requested.wait()
 
     def start(self):
         if self._poll_task is None:
             self._poll_task = asyncio.create_task(self._poll())
-        # self.progress.start_timer()
 
     def stop(self):
-        self.progress.stop_timer()
         self.inv.stop()
         if self._poll_task is not None:
             self._poll_task.cancel()
@@ -2789,9 +2421,7 @@ class GUIManager:
         Requests the GUI application to close.
         The window itself will be closed in the closing sequence later.
         """
-        self._close_requested.set()
-        # notify client we're supposed to close
-        self._twitch.close()
+        self._twitch.request_close()
         return 0
 
     def close_window(self):
@@ -2821,10 +2451,8 @@ class GUIManager:
     def set_games(self, games: set[Game]) -> None:
         self.settings.set_games(games)
 
-    def display_drop(
-        self, drop: TimedDrop, *, countdown: bool = True, subone: bool = False
-    ) -> None:
-        self.progress.display(drop, countdown=countdown, subone=subone)  # main tab
+    def display_drop(self, drop: TimedDrop) -> None:
+        self.progress.display(drop)  # main tab
         # inventory overview is updated from within drops themselves via change events
         self.tray.update_title(drop)  # tray
 
@@ -3069,288 +2697,12 @@ class GUIManager:
 ###################
 
 
-##########################
-# HEADLESS GUI MANAGER   #
-##########################
-
-# Headless status lines go through their own child logger, so main.py can show them on
-# stdout at INFO without raising the "TwitchDrops" logger level (which would also change
-# what the --log file records). Records propagate to the parent's handlers regardless of
-# the parent's level, so the stdout/file handlers on "TwitchDrops" still receive them.
-status_logger = logging.getLogger("TwitchDrops.headless")
-
-
-def attach_headless_stdout(
-    target: logging.Logger, stream: TextIO | None, formatter: logging.Formatter
-) -> None:
-    """
-    Makes headless status visible on `stream` (normally sys.stdout) without changing the
-    verbosity of `target`. Status lines are INFO-level records on status_logger, which
-    propagates to handlers on its ancestors regardless of their level, so the handler
-    goes on `target` and still receives them when `target` itself is set higher.
-    """
-    status_logger.setLevel(logging.INFO)
-    if stream is None:
-        # windowed builds have no stdout; nothing to attach to
-        return
-    handler = logging.StreamHandler(stream)
-    handler.setFormatter(formatter)
-    target.addHandler(handler)
-
-
-class _HeadlessWidget:
-    """No-op stand-in for a real Tk widget attribute (e.g. HelpTab._invalidate_button)."""
-
-    def config(self, *args: Any, **kwargs: Any) -> None:
-        pass
-
-
-class _HeadlessStatus:
-    def update(self, text: str) -> None:
-        status_logger.info(f"Status: {text}")
-
-    def clear(self) -> None:
-        pass
-
-
-class _HeadlessWebsocketStatus:
-    def update(self, idx: int, status: str | None = None, topics: int | None = None) -> None:
-        if status is not None:
-            status_logger.info(f"Websocket[{idx}]: {status}")
-        elif topics is not None:
-            logger.debug(f"Websocket[{idx}]: {topics} topics")
-
-    def remove(self, idx: int) -> None:
-        pass
-
-
-class _HeadlessLoginForm:
-    """
-    Only implements the device-code flow (ask_enter_code) - the only login path actually
-    exercised by _AuthState (see _AuthState._oauth_login). The username/password flow
-    (LoginForm.ask_login) is dead code upstream too (_AuthState._login is never called),
-    so it's skipped here (yagni) rather than guessed at.
-    """
-
-    def clear(self, login: bool = False, password: bool = False, token: bool = False) -> None:
-        pass
-
-    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
-        status_logger.info(f"Please authorize this device at {page_url} using code: {user_code}")
-
-    def update(self, status: str, user_id: int | None) -> None:
-        status_logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))
-
-
-class _HeadlessProgress:
-    """
-    Mirrors CampaignProgress's countdown-timer bookkeeping (used by Twitch._watch_loop to
-    decide when to fall back to a GQL query for drop progress) without any Tk widgets -
-    minute_almost_done() drives real mining behavior, not just a UI cosmetic.
-    """
-    ALMOST_DONE_SECONDS = 10
-
-    def __init__(self) -> None:
-        self._drop: TimedDrop | None = None
-        self._seconds: int = 0
-        self._timer_task: asyncio.Task[None] | None = None
-
-    async def _timer_loop(self) -> None:
-        self._seconds = 60
-        while self._seconds > 0:
-            await asyncio.sleep(1)
-            self._seconds -= 1
-        self._timer_task = None
-
-    def start_timer(self) -> None:
-        if self._timer_task is None:
-            if self._drop is None or self._drop.remaining_minutes <= 0:
-                self._seconds = 60
-            else:
-                self._timer_task = asyncio.create_task(self._timer_loop())
-
-    def stop_timer(self) -> None:
-        if self._timer_task is not None:
-            self._timer_task.cancel()
-            self._timer_task = None
-
-    def minute_almost_done(self) -> bool:
-        return self._timer_task is None or self._seconds <= self.ALMOST_DONE_SECONDS
-
-    def display(
-        self, drop: TimedDrop | None, *, countdown: bool = True, subone: bool = False
-    ) -> None:
-        self._drop = drop
-        self.stop_timer()
-        if drop is None:
-            self._seconds = 0
-            return
-        if countdown:
-            self.start_timer()
-        elif subone:
-            self._seconds = 0
-        else:
-            self._seconds = 60
-
-
-class _HeadlessChannelList:
-    def clear(self) -> None:
-        pass
-
-    def clear_watching(self) -> None:
-        pass
-
-    def set_watching(self, channel: Channel) -> None:
-        status_logger.info(f"Now watching: {channel.name}")
-
-    def get_selection(self) -> Channel | None:
-        # headless has no UI selection to make - channel switching is fully automatic
-        return None
-
-    def display(self, channel: Channel, *, add: bool = False) -> None:
-        pass
-
-    def remove(self, channel: Channel) -> None:
-        pass
-
-
-class _HeadlessInventoryOverview:
-    def clear(self) -> None:
-        pass
-
-    async def add_campaign(self, campaign: DropsCampaign) -> None:
-        pass
-
-    def update_drop(self, drop: TimedDrop) -> None:
-        pass
-
-
-class _HeadlessTrayIcon:
-    def change_icon(self, state: str) -> None:
-        status_logger.info(f"State: {state}")
-
-    def notify(
-        self, message: str, title: str | None = None, duration: float = 10
-    ) -> asyncio.Task[None] | None:
-        status_logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
-        return None
-
-    def update_title(self, drop: TimedDrop | None) -> None:
-        pass
-
-
-class _HeadlessHelpTab:
-    def __init__(self) -> None:
-        self._invalidate_button = _HeadlessWidget()
-
-
-class HeadlessGUIManager:
-    """
-    Stands in for GUIManager when running with --headless: implements the same call
-    surface Twitch (and the classes it hands `twitch.gui` to - _AuthState, Channel,
-    DropsCampaign/TimedDrop, Websocket) use, without ever creating a Tk() root window.
-    Every status update becomes a log line on status_logger (a child of the "TwitchDrops"
-    logger) instead of a widget update, so --log still captures headless output.
-
-    Real self.gui.* / self._twitch.gui.* call sites this stands in for (from twitch.py,
-    channel.py, inventory.py, websocket.py - see 01-01-PLAN.md Task 1):
-        gui.help._invalidate_button.config(state=...)   gui.login.{ask_enter_code,update,clear}
-        gui.print(message)                               gui.save(force=...)
-        gui.start()                                       gui.close()
-        gui.tray.change_icon(state)                       gui.tray.notify(message, title)
-        gui.status.update(text)                           gui.set_games(games)
-        gui.channels.{clear,clear_watching,set_watching,get_selection,display,remove}
-        gui.progress.{minute_almost_done,stop_timer}       gui.close_requested
-        gui.coro_unless_closed(coro)                       gui.wait_until_closed()
-        gui.inv.{clear,add_campaign,update_drop}           gui.display_drop(...)/clear_drop()
-        gui.websockets.{update,remove}                     gui.grab_attention(sound=...)
-        gui.stop()                                         gui.close_window()
-        gui.prevent_close()
-    Do NOT turn this into a generic GUI interface/ABC - this is a single fork with one
-    concrete headless implementation, that's enough (yagni).
-    """
-
-    def __init__(self, twitch: Twitch) -> None:
-        self._twitch = twitch
-        self._closed = asyncio.Event()
-        self.status = _HeadlessStatus()
-        self.websockets = _HeadlessWebsocketStatus()
-        self.login = _HeadlessLoginForm()
-        self.progress = _HeadlessProgress()
-        self.channels = _HeadlessChannelList()
-        self.inv = _HeadlessInventoryOverview()
-        self.tray = _HeadlessTrayIcon()
-        self.help = _HeadlessHelpTab()
-        status_logger.info("Running in headless mode - no GUI window will be created")
-
-    @property
-    def close_requested(self) -> bool:
-        return self._closed.is_set()
-
-    async def wait_until_closed(self) -> None:
-        # Headless has no window to keep open for a human to read a crash traceback in -
-        # return immediately so an external supervisor/watchdog can restart the process
-        # on exit instead of it hanging forever waiting for a window nobody can close.
-        return
-
-    async def coro_unless_closed(self, coro: abc.Awaitable[_T]) -> _T:
-        tasks = [asyncio.ensure_future(coro), asyncio.ensure_future(self._closed.wait())]
-        done: set[asyncio.Task[Any]]
-        pending: set[asyncio.Task[Any]]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
-        if self._closed.is_set():
-            raise ExitRequest()
-        return await next(iter(done))
-
-    def prevent_close(self) -> None:
-        # nothing to keep open - headless has no window a human could be reading
-        pass
-
-    def start(self) -> None:
-        pass
-
-    def stop(self) -> None:
-        self.progress.stop_timer()
-
-    def close(self) -> None:
-        self._closed.set()
-        self._twitch.close()
-
-    def close_window(self) -> None:
-        status_logger.info("Headless run shut down")
-
-    def save(self, *, force: bool = False) -> None:
-        pass
-
-    def grab_attention(self, *, sound: bool = True) -> None:
-        pass
-
-    def set_games(self, games: set[Game]) -> None:
-        pass
-
-    def display_drop(
-        self, drop: TimedDrop, *, countdown: bool = True, subone: bool = False
-    ) -> None:
-        self.progress.display(drop, countdown=countdown, subone=subone)
-
-    def clear_drop(self) -> None:
-        self.progress.display(None)
-
-    def print(self, message: str) -> None:
-        status_logger.info(message)
-
-
-##############################
-# HEADLESS GUI MANAGER END   #
-##############################
-
-
 if __name__ == "__main__":
     # Everything below is for debug purposes only
     import aiohttp
     from types import SimpleNamespace
+
+    from countdown import MinuteCountdown
 
     class StrNamespace(SimpleNamespace):
         __hash__ = object.__hash__  # type: ignore
@@ -3490,10 +2842,12 @@ if __name__ == "__main__":
                 return await response.read()
 
         mock.fetch_image = fetch_image
+        mock.select_channel = lambda channel_id: None
+        mock.countdown = MinuteCountdown(lambda: mock.gui.progress.update_time())
         # _.set_language("Русский")
         gui = GUIManager(mock)  # type: ignore
         mock.gui = gui
-        mock.close = gui.stop
+        mock.request_close = gui.stop
         gui.start()
         assert gui._poll_task is not None
         gui._poll_task.add_done_callback(lambda t: exit_event.set())
@@ -3545,7 +2899,6 @@ if __name__ == "__main__":
             add=True,
         )
         gui._root.update()
-        gui.channels.get_selection()
         # Inventory overview
         drop = create_drop(
             "Wardrobe Cleaning", "Cleaning Masters", ["Fancy Pants"], 2, 7, 0, 240
@@ -3567,17 +2920,20 @@ if __name__ == "__main__":
         gui.tray.notify(claim_text, "Mined Drop")
 
         # Drop progress
-        gui.display_drop(drop, countdown=False)
+        mock.countdown.show(drop, countdown=False)
+        gui.display_drop(drop)
         await asyncio.sleep(3)
 
-        gui.progress.start_timer()
+        mock.countdown.show(drop)
         await asyncio.sleep(5)
 
+        mock.countdown.show(None)
         gui.clear_drop()
         await asyncio.sleep(5)
 
         campaign.can_earn = lambda: True
         gui.inv.update_drop(drop)
+        mock.countdown.show(drop)
         gui.display_drop(drop)
         await asyncio.sleep(10)
 
@@ -3586,6 +2942,7 @@ if __name__ == "__main__":
         drop.progress = 239/240
         campaign.remaining_minutes -= 1
         gui.inv.update_drop(drop)
+        mock.countdown.show(drop)
         gui.display_drop(drop)
         await asyncio.sleep(63)
 
@@ -3597,6 +2954,7 @@ if __name__ == "__main__":
         campaign.claimed_drops = 3
         campaign.remaining_drops = 4
         gui.inv.update_drop(drop)
+        mock.countdown.show(drop)
         gui.display_drop(drop)
 
     def main_exit(task: asyncio.Task[None]) -> None:

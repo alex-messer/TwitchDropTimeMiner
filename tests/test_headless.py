@@ -1,5 +1,5 @@
 """
-Tests for the --headless code path: HeadlessGUIManager and its helper classes in gui.py,
+Tests for the --headless code path: HeadlessGUIManager and its helper classes in headless.py,
 attach_headless_stdout(), and the headless startup wiring in main.py.
 """
 from __future__ import annotations
@@ -16,9 +16,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-import gui
-from gui import status_logger, HeadlessGUIManager, attach_headless_stdout
-from exceptions import ExitRequest
+import headless
+from headless import status_logger, HeadlessGUIManager, attach_headless_stdout
 from constants import OUTPUT_FORMATTER
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,30 +43,20 @@ def mgr(twitch):
     return HeadlessGUIManager(twitch)
 
 
-def drop(remaining_minutes: int = 5):
-    return SimpleNamespace(remaining_minutes=remaining_minutes)
-
-
 def messages(caplog) -> list[str]:
     return [r.getMessage() for r in caplog.records]
 
 
 # --- helper widgets ----------------------------------------------------------------
 
-def test_widget_config_is_noop():
-    assert gui._HeadlessWidget().config(state="disabled", text="x") is None
-
-
-def test_status_update_logs_and_clear_is_noop(caplog):
-    status = gui._HeadlessStatus()
+def test_status_update_logs(caplog):
     with caplog.at_level(logging.INFO, logger=status_logger.name):
-        status.update("Lade Inventar...")
-        status.clear()
-    assert messages(caplog) == ["Status: Lade Inventar..."]
+        headless._HeadlessStatus().update("hello")
+    assert messages(caplog) == ["Status: hello"]
 
 
 def test_websocket_status_logs_status_only(caplog):
-    ws = gui._HeadlessWebsocketStatus()
+    ws = headless._HeadlessWebsocketStatus()
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         ws.update(3, status="Verbunden")
         ws.remove(3)
@@ -75,7 +64,7 @@ def test_websocket_status_logs_status_only(caplog):
 
 
 def test_websocket_topic_only_update_is_debug_logged(caplog):
-    ws = gui._HeadlessWebsocketStatus()
+    ws = headless._HeadlessWebsocketStatus()
     with caplog.at_level(logging.DEBUG, logger="TwitchDrops"):
         ws.update(2, topics=40)
     assert messages(caplog) == ["Websocket[2]: 40 topics"]
@@ -83,16 +72,16 @@ def test_websocket_topic_only_update_is_debug_logged(caplog):
 
 
 def test_websocket_update_without_status_or_topics_logs_nothing(caplog):
-    ws = gui._HeadlessWebsocketStatus()
+    ws = headless._HeadlessWebsocketStatus()
     with caplog.at_level(logging.DEBUG, logger="TwitchDrops"):
         ws.update(1)
     assert caplog.records == []
 
 
 def test_login_form_logs_device_code_and_status(caplog):
-    form = gui._HeadlessLoginForm()
+    form = headless._HeadlessLoginForm()
     with caplog.at_level(logging.INFO, logger=status_logger.name):
-        form.clear(login=True, password=True, token=True)
+        form.set_can_logout(True)
         form.update("Angemeldet", 123)
         form.update("Anmelden...", None)
         asyncio.run(form.ask_enter_code("https://example.test/device", "ABCD"))
@@ -103,8 +92,8 @@ def test_login_form_logs_device_code_and_status(caplog):
     ]
 
 
-def test_channel_list_logs_watching_and_has_no_selection(caplog):
-    channels = gui._HeadlessChannelList()
+def test_channel_list_logs_watching_only(caplog):
+    channels = headless._HeadlessChannelList()
     channel = SimpleNamespace(name="yopapsiii")
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         channels.clear()
@@ -114,129 +103,26 @@ def test_channel_list_logs_watching_and_has_no_selection(caplog):
         channels.display(channel, add=True)
         channels.remove(channel)
     assert messages(caplog) == ["Now watching: yopapsiii"]
-    assert channels.get_selection() is None
 
 
 def test_inventory_overview_is_noop():
-    inv = gui._HeadlessInventoryOverview()
+    inv = headless._HeadlessInventoryOverview()
     inv.clear()
     inv.update_drop(MagicMock())
     asyncio.run(inv.add_campaign(MagicMock()))
 
 
 def test_tray_icon_logs_state_and_notifications(caplog):
-    tray = gui._HeadlessTrayIcon()
+    tray = headless._HeadlessTrayIcon()
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         tray.change_icon("active")
-        assert tray.notify("Drop claimed", title="Twitch") is None
+        tray.notify("Drop claimed", title="Twitch")
         tray.notify("line one\nline two")
-        tray.update_title(None)
     assert messages(caplog) == [
         "State: active",
         "Twitch: Drop claimed",
         "line one line two",
     ]
-
-
-def test_help_tab_has_invalidate_button_stub():
-    gui._HeadlessHelpTab()._invalidate_button.config(state="normal")
-
-
-# --- progress (timer bookkeeping that drives the mining fallback) ------------------
-
-def test_progress_display_none_resets_state():
-    progress = gui._HeadlessProgress()
-    progress.display(None)
-    assert progress.minute_almost_done() is True
-    assert progress._seconds == 0
-
-
-def test_progress_display_without_countdown_sets_full_minute():
-    progress = gui._HeadlessProgress()
-    progress.display(drop(), countdown=False)
-    assert progress._seconds == 60
-    assert progress._timer_task is None
-
-
-def test_progress_display_subone_sets_zero_seconds():
-    progress = gui._HeadlessProgress()
-    progress.display(drop(), countdown=False, subone=True)
-    assert progress._seconds == 0
-
-
-def test_progress_start_timer_without_remaining_minutes_sets_full_minute():
-    progress = gui._HeadlessProgress()
-    progress._drop = drop(remaining_minutes=0)
-    progress.start_timer()
-    assert progress._seconds == 60
-    assert progress._timer_task is None
-
-
-def test_progress_start_timer_with_no_drop_sets_full_minute():
-    progress = gui._HeadlessProgress()
-    progress.start_timer()
-    assert progress._seconds == 60
-    assert progress._timer_task is None
-
-
-def test_progress_countdown_starts_and_stops_timer_task():
-    async def scenario():
-        progress = gui._HeadlessProgress()
-        progress.display(drop(remaining_minutes=5))
-        task = progress._timer_task
-        assert task is not None and not task.done()
-        await asyncio.sleep(0)  # let the timer task run its first tick (sets 60 seconds)
-        assert progress._seconds == 60
-        assert progress.minute_almost_done() is False
-        progress.start_timer()  # starting again while running is a no-op
-        assert progress._timer_task is task
-        progress.stop_timer()
-        await asyncio.sleep(0)
-        assert task.cancelled()
-        assert progress._timer_task is None
-        assert progress.minute_almost_done() is True
-        progress.stop_timer()  # stopping twice is harmless
-
-    asyncio.run(scenario())
-
-
-def test_progress_timer_loop_counts_down_to_zero(monkeypatch):
-    calls = []
-
-    async def fake_sleep(delay):
-        calls.append(delay)
-
-    monkeypatch.setattr(gui.asyncio, "sleep", fake_sleep)
-
-    async def scenario():
-        progress = gui._HeadlessProgress()
-        progress._timer_task = MagicMock()
-        await progress._timer_loop()
-        assert progress._seconds == 0
-        assert progress._timer_task is None
-
-    asyncio.run(scenario())
-    assert len(calls) == 60
-
-
-def test_progress_minute_almost_done_threshold():
-    async def scenario():
-        progress = gui._HeadlessProgress()
-        progress.display(drop(remaining_minutes=5))
-        progress._seconds = progress.ALMOST_DONE_SECONDS
-        assert progress.minute_almost_done() is True
-        progress._seconds = progress.ALMOST_DONE_SECONDS + 1
-        assert progress.minute_almost_done() is False
-        progress.stop_timer()
-
-    asyncio.run(scenario())
-
-
-def test_progress_display_drop_via_manager(mgr):
-    mgr.display_drop(drop(), countdown=False)
-    assert mgr.progress._seconds == 60
-    mgr.clear_drop()
-    assert mgr.progress._drop is None and mgr.progress._seconds == 0
 
 
 # --- HeadlessGUIManager surface -----------------------------------------------------
@@ -253,44 +139,17 @@ def test_manager_print_logs_message(mgr, caplog):
     assert messages(caplog)[-1] == "hello"
 
 
-def test_manager_close_requested_follows_close(mgr, twitch):
-    assert mgr.close_requested is False
-    mgr.close()
-    assert mgr.close_requested is True
-    twitch.close.assert_called_once()
-
-
 def test_manager_close_window_logs_shutdown(mgr, caplog):
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         mgr.close_window()
     assert messages(caplog)[-1] == "Headless run shut down"
 
 
-def test_manager_wait_until_closed_returns_immediately(mgr):
-    asyncio.run(asyncio.wait_for(mgr.wait_until_closed(), timeout=1))
-
-
-def test_manager_coro_unless_closed_returns_result(mgr):
-    async def value():
-        return 42
-
-    assert asyncio.run(mgr.coro_unless_closed(value())) == 42
-
-
-def test_manager_coro_unless_closed_raises_when_closed(mgr):
-    async def never_finishes():
-        await asyncio.sleep(3600)
-
-    async def scenario():
-        mgr.close()
-        with pytest.raises(ExitRequest):
-            await mgr.coro_unless_closed(never_finishes())
-
-    asyncio.run(scenario())
+def test_manager_wait_until_dismissed_returns_immediately(mgr):
+    asyncio.run(asyncio.wait_for(mgr.wait_until_dismissed(), timeout=1))
 
 
 def test_manager_noop_methods_do_not_raise(mgr):
-    mgr.prevent_close()
     mgr.start()
     mgr.save()
     mgr.save(force=True)
@@ -300,20 +159,8 @@ def test_manager_noop_methods_do_not_raise(mgr):
     mgr.stop()
 
 
-def test_manager_stop_cancels_progress_timer(mgr):
-    async def scenario():
-        mgr.display_drop(drop(remaining_minutes=5))
-        task = mgr.progress._timer_task
-        assert task is not None
-        mgr.stop()
-        await asyncio.sleep(0)
-        assert task.cancelled()
-
-    asyncio.run(scenario())
-
-
 def test_manager_exposes_all_sub_objects(mgr):
-    for name in ("status", "websockets", "login", "progress", "channels", "inv", "tray", "help"):
+    for name in ("status", "websockets", "login", "progress", "channels", "inv", "tray"):
         assert getattr(mgr, name) is not None
 
 

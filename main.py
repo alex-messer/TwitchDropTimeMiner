@@ -21,8 +21,6 @@ if __name__ == "__main__":
     import argparse
     import warnings
     import traceback
-    import tkinter as tk
-    from tkinter import messagebox
     from typing import NoReturn, TYPE_CHECKING
 
     try:
@@ -36,8 +34,8 @@ if __name__ == "__main__":
     from settings import Settings
     from version import __version__
     from exceptions import CaptchaRequired
-    from gui import attach_headless_stdout
-    from utils import lock_file, resource_path, set_root_icon
+    from headless import attach_headless_stdout
+    from utils import lock_file, resource_path
     from constants import (
         LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH
     )
@@ -120,6 +118,10 @@ if __name__ == "__main__":
     # NOTE: parser output is shown via message box (skipped entirely in --headless)
     # we also need a dummy invisible window for the parser
     if not HEADLESS:
+        import tkinter as tk
+        from tkinter import messagebox
+        from gui import set_root_icon
+
         root = tk.Tk()
         root.overrideredirect(True)
         root.withdraw()
@@ -198,18 +200,22 @@ if __name__ == "__main__":
             except AttributeError:
                 pass
             # GUIManager.print() shows status unconditionally in its console tab, bypassing
-            # the logger entirely; headless status goes through gui.status_logger instead,
+            # the logger entirely; headless status goes through headless.status_logger instead,
             # so -v verbosity doesn't hide it on stdout
             attach_headless_stdout(logger, sys.stdout, OUTPUT_FORMATTER)
         logging.getLogger("TwitchDrops.gql").setLevel(settings.debug_gql)
         logging.getLogger("TwitchDrops.websocket").setLevel(settings.debug_ws)
 
         exit_status = 0
-        client = Twitch(settings)
+        if settings.headless:
+            from headless import HeadlessGUIManager as create_ui
+        else:
+            from gui import GUIManager as create_ui
+        client = Twitch(settings, create_ui)
         loop = asyncio.get_running_loop()
         if sys.platform == "linux":
-            loop.add_signal_handler(signal.SIGINT, lambda *_: client.gui.close())
-            loop.add_signal_handler(signal.SIGTERM, lambda *_: client.gui.close())
+            loop.add_signal_handler(signal.SIGINT, lambda *_: client.request_close())
+            loop.add_signal_handler(signal.SIGTERM, lambda *_: client.request_close())
         try:
             await client.run()
         except CaptchaRequired:
@@ -227,16 +233,16 @@ if __name__ == "__main__":
                 loop.remove_signal_handler(signal.SIGTERM)
             client.print(_("gui", "status", "exiting"))
             await client.shutdown()
-        if not client.gui.close_requested:
+        if not client.close_requested.is_set():
             # user didn't request the closure
             client.gui.tray.change_icon("error")
             client.print(_("status", "terminated"))
             client.gui.status.update(_("gui", "status", "terminated"))
             # notify the user about the closure
             client.gui.grab_attention(sound=True)
-        await client.gui.wait_until_closed()
+        await client.gui.wait_until_dismissed()
         # save the application state
-        # NOTE: we have to do it after wait_until_closed,
+        # NOTE: we have to do it after wait_until_dismissed,
         # because the user can alter some settings between app termination and closing the window
         client.save(force=True)
         client.gui.stop()

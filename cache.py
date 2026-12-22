@@ -17,11 +17,12 @@ from constants import URLType, CACHE_PATH, CACHE_DB
 
 import aiohttp
 from PIL import Image as Image_module
-from PIL.ImageTk import PhotoImage
 
 
 if TYPE_CHECKING:
-    from gui import GUIManager
+    from twitch import Twitch
+    from pathlib import Path
+
     from PIL.Image import Image
     from typing_extensions import TypeAlias
 
@@ -49,9 +50,8 @@ class ImageCache:
     # delays before each download attempt, in seconds
     RETRY_DELAYS = (0, 2, 10)
 
-    def __init__(self, manager: GUIManager) -> None:
-        self._root = manager._root
-        self._twitch = manager._twitch
+    def __init__(self, twitch: Twitch) -> None:
+        self._twitch = twitch
         cleanup: bool = False
         CACHE_PATH.mkdir(parents=True, exist_ok=True)
         try:
@@ -61,8 +61,6 @@ class ImageCache:
             # then reinitialize the image cache anew
             cleanup = True
             self._hashes = default_database.copy()
-        self._photos: dict[tuple[ImageHash, ImageSize], PhotoImage] = {}
-        self._placeholders: dict[ImageSize, PhotoImage] = {}
         # one lock per URL, so that the same image is never downloaded twice at once
         self._locks: WeakValueDictionary[URLType, asyncio.Lock] = WeakValueDictionary()
         self._store_lock = threading.Lock()
@@ -138,50 +136,53 @@ class ImageCache:
                 logger.info(f"Image download failed: {url}: {exc!r}")
         return None
 
-    def placeholder(self, size: ImageSize) -> PhotoImage:
-        if size not in self._placeholders:
-            self._placeholders[size] = PhotoImage(
-                master=self._root, image=Image_module.new("RGBA", size, (0, 0, 0, 0))
-            )
-        return self._placeholders[size]
+    def lookup(self, url: URLType) -> ImageHash | None:
+        """
+        Returns the hash of the image if it's cached, and keeps it from expiring.
+        """
+        if url not in self._hashes:
+            return None
+        self._hashes[url]["expires"] = self._new_expires()
+        self._altered = True
+        return self._hashes[url]["hash"]
 
-    async def get(self, url: URLType, size: ImageSize | None = None) -> PhotoImage:
+    async def _fetch(self, url: URLType, size: ImageSize | None) -> tuple[ImageHash, Image] | None:
+        data = await self._download(url)
+        if data is None:
+            return None
+        try:
+            img_hash, image = await asyncio.to_thread(self._store, data, size)
+        except IMAGE_ERRORS as exc:
+            logger.info(f"Image can't be used: {url}: {exc!r}")
+            return None
+        self._hashes[url] = {"hash": img_hash, "expires": self._new_expires()}
+        self._altered = True
+        return img_hash, image
+
+    async def get(
+        self, url: URLType, size: ImageSize | None = None
+    ) -> tuple[ImageHash, Image] | None:
         """
         Returns the image from the given URL, downloading it if necessary.
-
-        If the image isn't available, an empty placeholder is returned instead.
-        The placeholder isn't cached, so the next call tries to download the image again.
+        If the image isn't available, the next call tries to download it again.
         """
-        lock = self._locks.setdefault(url, asyncio.Lock())
-        async with lock:
-            image: Image | None = None
-            if url in self._hashes:
-                img_hash = self._hashes[url]["hash"]
-                self._hashes[url]["expires"] = self._new_expires()
-                self._altered = True
-                if size is not None and (img_hash, size) in self._photos:
-                    return self._photos[img_hash, size]
+        async with self._locks.setdefault(url, asyncio.Lock()):
+            if (img_hash := self.lookup(url)) is not None:
                 try:
-                    image = await asyncio.to_thread(self._read, img_hash, size)
+                    return img_hash, await asyncio.to_thread(self._read, img_hash, size)
                 except IMAGE_ERRORS:
                     # missing or broken file, download it again
                     pass
-            if image is None:
-                data = await self._download(url)
-                if data is not None:
-                    try:
-                        img_hash, image = await asyncio.to_thread(self._store, data, size)
-                    except IMAGE_ERRORS as exc:
-                        logger.info(f"Image can't be used: {url}: {exc!r}")
-                if image is None:
-                    return self.placeholder(size or (10, 10))
-                self._hashes[url] = {
-                    "hash": img_hash,
-                    "expires": self._new_expires()
-                }
-                self._altered = True
-        photo_key = (img_hash, image.size)
-        # different URLs can lead to the same image
-        if photo_key not in self._photos:
-            self._photos[photo_key] = PhotoImage(master=self._root, image=image)
-        return self._photos[photo_key]
+            return await self._fetch(url, size)
+
+    async def get_path(self, url: URLType) -> Path | None:
+        """
+        Same as 'get', but returns the path to the original image file, without decoding it.
+        """
+        async with self._locks.setdefault(url, asyncio.Lock()):
+            if (img_hash := self.lookup(url)) is not None:
+                path = CACHE_PATH / img_hash
+                if path.exists():
+                    return path
+            fetched = await self._fetch(url, None)
+            return CACHE_PATH / fetched[0] if fetched is not None else None

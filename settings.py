@@ -100,6 +100,18 @@ class Settings:
     def __delattr__(self, name: str, /) -> None:
         raise RuntimeError("settings can't be deleted")
 
+    def set_proxy(self, raw_url: str) -> bool:
+        """
+        Sets the proxy, or removes it if the URL isn't valid.
+        """
+        try:
+            url = URL(raw_url)
+            valid = url.host is not None and url.port is not None
+        except ValueError:
+            valid = False
+        self.proxy = url if valid else URL()
+        return valid
+
     def alter(self) -> None:
         self._altered = True
 
