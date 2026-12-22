@@ -267,7 +267,9 @@ jobs:
           # the bundled WebKitGTK has to work without the one installed on the system
           sudo apt remove -y libwebkit2gtk-4.1-0
           python3 -m pip install psutil
-          xvfb-run --auto-servernum python3 tools/probe.py -- "dist/Twitch Drops Miner"
+          # there's no desktop to answer on the session bus, which would delay the start by 25 s
+          DBUS_SESSION_BUS_ADDRESS=disabled: \
+            xvfb-run --auto-servernum python3 tools/probe.py -- "dist/Twitch Drops Miner"
 
       - name: Show PyInstaller warnings
         run: |
