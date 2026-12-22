@@ -99,6 +99,8 @@ SCRIPTS_PATH = Path(VENV_PATH, SYS_SCRIPTS)
 # Translations path
 # NOTE: These don't have to be available to the end-user, so the path points to the internal dir
 LANG_PATH = _resource_path("lang")
+# The built files of the web interface
+WEB_PATH = _resource_path("frontend/build")
 # Other Paths
 LOG_PATH = Path(WORKING_DIR, "log.txt")
 DUMP_PATH = Path(WORKING_DIR, "dump.dat")
@@ -107,6 +109,7 @@ CACHE_PATH = Path(WORKING_DIR, "cache")
 CACHE_DB = Path(CACHE_PATH, "mapping.json")
 COOKIES_PATH = Path(WORKING_DIR, "cookies.jar")
 SETTINGS_PATH = Path(WORKING_DIR, "settings.json")
+SNAPSHOT_PATH = Path(WORKING_DIR, "state.json")
 # Typing
 JsonType = Dict[str, Any]
 URLType = NewType("URLType", str)

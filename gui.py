@@ -2830,6 +2830,7 @@ if __name__ == "__main__":
                 enable_badges_emotes=False,
                 available_drops_check=False,
                 logging_level=LOGGING_LEVELS[0],
+                new_ui=False,
                 priority_mode=PriorityMode.PRIORITY_ONLY,
             )
         )

@@ -1,0 +1,224 @@
+"""The web interface together with the demo client, without the window and the tray."""
+from __future__ import annotations
+
+import json
+import asyncio
+import logging
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+import webui
+from constants import CALL, State
+from web_server import CommandError
+from tools.demo import DemoTwitch, fill, make_settings, use_folder
+
+
+@pytest.fixture
+def run(tmp_path, monkeypatch):
+    use_folder(tmp_path)
+    # the pages don't have to be built for these tests
+    monkeypatch.setattr(webui, "WEB_PATH", tmp_path)
+    monkeypatch.setattr(webui.Autostart, "is_enabled", lambda self: False)
+    monkeypatch.setattr(webui.TrayIcon, "_start", lambda self: None)
+    monkeypatch.setattr(webui, "webopen", MagicMock(name="webopen"))
+
+    def runner(scenario, **args):
+        async def main():
+            twitch = DemoTwitch(make_settings(**args))
+            twitch.gui._window = MagicMock(name="window", is_open=False)
+            twitch.gui._window.open = AsyncMock()
+            twitch.gui._window.close = AsyncMock()
+            try:
+                await scenario(twitch, twitch.gui)
+            finally:
+                twitch.countdown.stop()
+                twitch.gui.stop()
+                await twitch.gui._server.stop()
+                twitch.gui.close_window()
+
+        asyncio.run(asyncio.wait_for(main(), 20))
+
+    return runner
+
+
+def test_filled_state_is_plain_data(run):
+    async def scenario(twitch, ui):
+        await fill(twitch, "mining", 9, 12)
+        state = json.loads(json.dumps(ui.store.full()))
+        assert len(state["campaigns"]) == 9
+        assert len(state["channels"]) == 12
+        assert state["watching"] == "5000"
+        assert state["drop"]["game"] == "Nebula Frontier"
+        assert state["drop"]["counting"] is True
+        assert "https://demo.invalid" not in json.dumps(state)
+
+    run(scenario)
+
+
+def test_debug_messages_stay_out_of_the_log(run):
+    async def scenario(twitch, ui):
+        logger = logging.getLogger("TwitchDrops")
+        level = logger.level
+        logger.setLevel(logging.DEBUG)
+        try:
+            logger.debug("Authorization: OAuth secret")
+            logger.log(CALL, "visible")
+        finally:
+            logger.setLevel(level)
+        text = json.dumps(ui.store.full()["log"])
+        assert "secret" not in text
+        assert "visible" in text
+
+    run(scenario)
+
+
+def test_last_campaigns_are_shown_until_there_are_new_ones(run):
+    async def first(twitch, ui):
+        await fill(twitch, "mining", 3, 1)
+        ui.save()
+
+    async def second(twitch, ui):
+        state = ui.store.full()
+        assert len(state["campaigns"]) == 3
+        assert state["stale"] is True
+        # images of the last run have to work as well
+        assert await ui._get_image(state["campaigns"][0]["image"]) is not None
+        ui.inv.clear()
+        assert ui.store.full()["campaigns"] == []
+        assert ui.store.full()["stale"] is False
+
+    run(first)
+    run(second)
+
+
+def test_an_empty_inventory_does_not_replace_the_last_state(run, tmp_path):
+    async def first(twitch, ui):
+        await fill(twitch, "mining", 3, 1)
+        ui.save()
+
+    async def second(twitch, ui):
+        ui.save()
+
+    run(first)
+    run(second)
+    assert len(json.loads((tmp_path / "state.json").read_text())["campaigns"]) == 3
+
+
+def test_unknown_image(run):
+    async def scenario(twitch, ui):
+        assert await ui._get_image("../settings.json") is None
+
+    run(scenario)
+
+
+def test_switching_the_channel(run):
+    async def scenario(twitch, ui):
+        await fill(twitch, "mining", 1, 3)
+        ui.run_command("switch_channel", {"id": "5002"})
+        assert twitch._selected_channel_id == 5002
+        assert twitch.states == [State.CHANNEL_SWITCH]
+        assert ui.store.full()["selected"] == "5002"
+        ui.run_command("switch_channel", {"id": None})
+        assert twitch._selected_channel_id is None
+        with pytest.raises(CommandError):
+            ui.run_command("switch_channel", {"id": "1"})
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("name, args", [
+    ("unknown", {}),
+    ("reload", {"extra": 1}),
+    ("switch_channel", {}),
+    ("open_url", {"url": "file:///etc/passwd"}),
+    ("open_url", {"url": "javascript:alert(1)"}),
+    ("open_url", {"url": 5}),
+    ("open_url", {"url": "--help"}),
+    ("switch_channel", {"id": 5}),
+    ("set_setting", {"key": "tray", "value": True}),
+    ("set_setting", {"key": "tray_notifications", "value": "yes"}),
+    ("set_setting", {"key": "language", "value": "Klingon"}),
+    ("set_setting", {"key": "language", "value": ["English"]}),
+    ("set_setting", {"key": "priority_mode", "value": "random"}),
+    ("set_setting", {"key": "priority", "value": "game"}),
+    ("set_setting", {"key": "priority", "value": [1]}),
+    ("set_setting", {"key": "proxy", "value": "nothing"}),
+    ("set_setting", {"key": ["proxy"], "value": ""}),
+])
+def test_invalid_commands_change_nothing(run, name, args):
+    async def scenario(twitch, ui):
+        before = json.dumps(ui.store.full()["settings"])
+        with pytest.raises(CommandError):
+            ui.run_command(name, args)
+        assert json.dumps(ui.store.full()["settings"]) == before
+        assert not webui.webopen.called
+
+    run(scenario)
+
+
+def test_settings(run):
+    async def scenario(twitch, ui):
+        def change(key, value):
+            ui.run_command("set_setting", {"key": key, "value": value})
+            return ui.store.full()["settings"][key]
+
+        assert change("priority", ["b", "a", "b"]) == ["b", "a"]
+        assert change("exclude", ["b", "a"]) == ["a", "b"]
+        assert change("autoclaim_points", False) is False
+        assert change("priority_mode", "ending_soonest") == "ending_soonest"
+        assert change("language", "Deutsch") == "Deutsch"
+        assert change("proxy", "http://me:secret@localhost:1") == "http://me:***@localhost:1"
+        # saving the field as it was shown keeps the password
+        assert change("proxy", "http://me:***@localhost:1") == "http://me:***@localhost:1"
+        assert twitch.settings.proxy.password == "secret"
+        with pytest.raises(CommandError):
+            change("proxy", "nothing")
+        assert twitch.settings.proxy.password == "secret"
+        assert change("proxy", "") == ""
+
+    run(scenario)
+
+
+def test_failed_window_opens_the_browser(run):
+    async def scenario(twitch, ui):
+        ui.tray.show = MagicMock(name="show")
+        await ui._server.start()
+        ui._open_in_browser()
+        assert webui.webopen.call_args.args[0].startswith(ui._server.origin)
+        # otherwise there would be no way to get back to the page
+        assert ui.tray.show.called
+
+    run(scenario)
+
+
+def test_start_opens_the_window_once(run):
+    async def scenario(twitch, ui):
+        ui.start()
+        await ui._start_task
+        # the miner starts its interface again after every restart
+        ui.start()
+        await ui._start_task
+        assert ui._window.open.call_count == 1
+
+    run(scenario)
+
+
+def test_start_in_the_tray(run):
+    async def scenario(twitch, ui):
+        ui.start()
+        await ui._start_task
+        assert not ui._window.open.called
+
+    run(scenario, tray=True)
+
+
+def test_code_for_the_login(run):
+    async def scenario(twitch, ui):
+        await fill(twitch, "login", 0, 0)
+        login = ui.store.full()["login"]
+        assert login["code"] == "ABCDWXYZ"
+        ui.login.update("Logged in", 1)
+        assert ui.store.full()["login"]["code"] is None
+
+    run(scenario)

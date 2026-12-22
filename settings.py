@@ -49,6 +49,7 @@ class Settings:
     log: bool
     tray: bool
     dump: bool
+    new_ui: bool
     headless: bool
     # args properties
     debug_ws: int

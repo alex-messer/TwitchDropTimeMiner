@@ -37,6 +37,8 @@ class Autostart:
                 if lvl_idx > 0:
                     flags.append(f"-{'v' * lvl_idx}")
                 break
+        if self._settings.new_ui:
+            flags.append("--new-ui")
         if self._settings.autostart_tray:
             flags.append("--tray")
         if not IS_PACKAGED:

@@ -36,6 +36,8 @@ app_name: str = "Twitch Drops Miner"
 
 # (source_path, dest_path, required)
 to_add: list[tuple[Path, str, bool]] = [
+    # the web interface, without it --new-ui isn't available
+    (Path("frontend/build"), "frontend/build", False),
     # icon files
     (Path("icons/pickaxe.ico"), "./icons", True),
     (Path("icons/active.ico"), "./icons", True),

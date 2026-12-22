@@ -68,16 +68,53 @@ jobs:
       - name: Run tests
         run: python3 -m pytest
 
+  frontend:
+    name: Web interface
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Check, test and build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run build
+
+      - name: Upload the web interface
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: frontend
+          path: frontend/build
+
   windows:
     name: Windows
     runs-on: windows-latest
     needs:
       - validate
       - test
+      - frontend
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Download the web interface
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: frontend/build
 
       - name: Set up variables
         id: vars
@@ -145,10 +182,17 @@ jobs:
     needs:
       - validate
       - test
+      - frontend
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Download the web interface
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: frontend/build
 
       - name: Set up variables
         id: vars
@@ -211,10 +255,17 @@ jobs:
     needs:
       - validate
       - test
+      - frontend
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Download the web interface
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: frontend/build
 
       - name: Set up variables
         id: vars
@@ -303,10 +354,17 @@ jobs:
     needs:
       - validate
       - test
+      - frontend
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Download the web interface
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: frontend/build
 
       - name: Set up variables
         id: vars
@@ -385,6 +443,8 @@ jobs:
       - name: Download build artifacts from previous jobs
         uses: actions/download-artifact@v4
         with:
+          # only the packages, and not the web interface that's a part of them
+          pattern: Twitch.*
           path: artifacts
 
       - name: Delete the existing pre-release (if present)

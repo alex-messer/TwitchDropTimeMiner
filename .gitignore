@@ -19,6 +19,9 @@ log.txt
 /dump.dat
 /lock.file
 settings.json
+/state.json
+/frontend/build
+node_modules
 /lang/English.json
 .planning
 .claude

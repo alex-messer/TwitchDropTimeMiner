@@ -37,7 +37,7 @@ if __name__ == "__main__":
     from headless import attach_headless_stdout
     from utils import lock_file, resource_path
     from constants import (
-        LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH
+        LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH, WEB_PATH
     )
 
     if TYPE_CHECKING:
@@ -86,6 +86,7 @@ if __name__ == "__main__":
         log: bool
         tray: bool
         dump: bool
+        new_ui: bool
         headless: bool
 
         # TODO: replace int with union of literal values once typeshed updates
@@ -140,7 +141,9 @@ if __name__ == "__main__":
     parser.add_argument("--tray", action="store_true")
     parser.add_argument("--log", action="store_true")
     parser.add_argument("--dump", action="store_true")
-    parser.add_argument("--headless", action="store_true")
+    interface = parser.add_mutually_exclusive_group()
+    interface.add_argument("--headless", action="store_true")
+    interface.add_argument("--new-ui", action="store_true")
     # undocumented debug args
     parser.add_argument(
         "--debug-ws", dest="_debug_ws", action="store_true", help=argparse.SUPPRESS
@@ -149,6 +152,8 @@ if __name__ == "__main__":
         "--debug-gql", dest="_debug_gql", action="store_true", help=argparse.SUPPRESS
     )
     args = parser.parse_args(namespace=ParsedArgs())
+    if args.new_ui and not WEB_PATH.joinpath("index.html").exists():
+        parser.error("the web interface has to be built first, see frontend/README.md")
     # load settings
     try:
         settings = Settings(args)
@@ -209,6 +214,8 @@ if __name__ == "__main__":
         exit_status = 0
         if settings.headless:
             from headless import HeadlessGUIManager as create_ui
+        elif settings.new_ui:
+            from webui import WebUI as create_ui
         else:
             from gui import GUIManager as create_ui
         client = Twitch(settings, create_ui)

@@ -25,8 +25,12 @@ class MinuteCountdown:
         self.seconds: int = 0
 
     @property
+    def is_running(self) -> bool:
+        return self._task is not None
+
+    @property
     def almost_done(self) -> bool:
-        return self._task is None or self.seconds <= self.ALMOST_DONE_SECONDS
+        return not self.is_running or self.seconds <= self.ALMOST_DONE_SECONDS
 
     def remaining(self, minutes: int) -> int:
         """

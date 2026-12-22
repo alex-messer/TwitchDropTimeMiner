@@ -1,0 +1,489 @@
+"""The user interface shown as a web page, either in its own window or in the browser."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from inspect import signature
+from typing import Any, TYPE_CHECKING
+
+from yarl import URL
+
+from tray import TrayIcon
+from cache import ImageCache
+from translate import _
+from autostart import Autostart
+from followers import FollowerTracker
+from window_process import WindowProcess
+from web_server import CommandError, WebServer
+from utils import json_save, webopen
+from constants import (
+    CALL,
+    OUTPUT_FORMATTER,
+    SNAPSHOT_PATH,
+    WEB_PATH,
+    WINDOW_TITLE,
+    URLType,
+    State,
+    PriorityMode,
+)
+from web_state import (
+    SCHEMA_VERSION,
+    Store,
+    campaign_images,
+    campaign_item,
+    channel_item,
+    current_drop_item,
+    follower_item,
+    load_snapshot,
+    settings_item,
+    unmask_proxy,
+)
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from utils import Game
+    from twitch import Twitch
+    from channel import Channel
+    from followers import FollowedChannel
+    from constants import JsonType
+    from inventory import DropsCampaign, TimedDrop
+
+
+logger = logging.getLogger("TwitchDrops")
+# updates are collected for this long before they're sent out together, in seconds
+UPDATE_DELAY = 0.05
+BOOL_SETTINGS = frozenset((
+    "autostart_tray",
+    "tray_notifications",
+    "autoclaim_points",
+    "extend_streaks",
+    "enable_badges_emotes",
+    "available_drops_check",
+))
+
+
+class _LogHandler(logging.Handler):
+    def __init__(self, ui: WebUI) -> None:
+        # NOTE: debug messages include request headers, and with them the access token
+        super().__init__(CALL)
+        self._ui = ui
+        self.setFormatter(OUTPUT_FORMATTER)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._ui.print(self.format(record))
+
+
+class _Status:
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self.update("")
+
+    def update(self, text: str) -> None:
+        self._store.set("status", text)
+
+
+class _Websockets:
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self._entries: dict[int, JsonType] = {}
+
+    def update(self, idx: int, status: str | None = None, topics: int | None = None) -> None:
+        entry = self._entries.setdefault(idx, {"id": str(idx), "status": "", "topics": 0})
+        if status is not None:
+            entry["status"] = status
+        if topics is not None:
+            entry["topics"] = topics
+        self._store.put("websockets", dict(entry))
+
+    def remove(self, idx: int) -> None:
+        self._entries.pop(idx, None)
+        self._store.remove("websockets", str(idx))
+
+
+class _Login:
+    def __init__(self, ui: WebUI) -> None:
+        self._ui = ui
+        self._state: JsonType = {
+            "status": "", "user_id": None, "can_logout": False, "code": None, "url": None
+        }
+        self.update(_("gui", "login", "logged_out"), None)
+
+    def _change(self, **changes: Any) -> None:
+        self._state = {**self._state, **changes}
+        self._ui.store.set("login", self._state)
+
+    def update(self, status: str, user_id: int | None) -> None:
+        self._change(status=status, user_id=user_id, code=None, url=None)
+
+    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
+        self._change(
+            status=_("gui", "login", "required"), user_id=None, code=user_code, url=str(page_url)
+        )
+        self._ui.grab_attention(sound=False)
+
+    def set_can_logout(self, can_logout: bool) -> None:
+        self._change(can_logout=can_logout)
+
+
+class _Progress:
+    def __init__(self, ui: WebUI) -> None:
+        self._ui = ui
+
+    def update_time(self) -> None:
+        # the interface counts the seconds on its own
+        self._ui.update_drop(silent=True)
+
+
+class _Channels:
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self._known: set[str] = set()
+        self.clear()
+        self.clear_watching()
+
+    def display(self, channel: Channel, *, add: bool = False) -> None:
+        if add:
+            self._known.add(channel.iid)
+        if channel.iid in self._known:
+            self._store.put("channels", channel_item(channel))
+
+    def remove(self, channel: Channel) -> None:
+        self._known.discard(channel.iid)
+        self._store.remove("channels", channel.iid)
+
+    def clear(self) -> None:
+        self._known.clear()
+        self._store.clear("channels")
+        self._store.set("selected", None)
+
+    def set_watching(self, channel: Channel) -> None:
+        self._store.set("watching", channel.iid)
+
+    def clear_watching(self) -> None:
+        self._store.set("watching", None)
+
+
+class _Inventory:
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self._campaigns: list[DropsCampaign] = []
+        self.images: dict[str, str] = {}
+        store.set("stale", False)
+        if (snapshot := load_snapshot(SNAPSHOT_PATH)) is not None:
+            self.images.update(snapshot["images"])
+            for item in snapshot["campaigns"]:
+                store.put("campaigns", item)
+            store.set("stale", True)
+
+    async def add_campaign(self, campaign: DropsCampaign) -> None:
+        self._campaigns.append(campaign)
+        self.images.update(campaign_images(campaign))
+        self._store.put("campaigns", campaign_item(campaign))
+        # let the rest of the application run between the campaigns
+        await asyncio.sleep(0)
+
+    def update_drop(self, drop: TimedDrop) -> None:
+        self._store.put("campaigns", campaign_item(drop.campaign))
+
+    def refresh(self) -> None:
+        for campaign in self._campaigns:
+            self._store.put("campaigns", campaign_item(campaign))
+
+    def clear(self) -> None:
+        self._campaigns.clear()
+        self.images.clear()
+        self._store.clear("campaigns")
+        self._store.set("stale", False)
+
+    def save(self) -> None:
+        if self._campaigns:
+            json_save(SNAPSHOT_PATH, {
+                "schema": SCHEMA_VERSION,
+                "images": self.images,
+                "campaigns": self._store.items("campaigns"),
+            })
+
+
+class _Followers:
+    """Shows the state of the FollowerTracker."""
+
+    def __init__(self, store: Store) -> None:
+        self._store = store
+        self.set_status("")
+
+    def set_status(self, text: str) -> None:
+        self._store.set("followers_status", text)
+
+    def show_channel(self, channel: FollowedChannel) -> None:
+        self._store.put("followers", follower_item(channel))
+
+    def remove_channel(self, login: str) -> None:
+        self._store.remove("followers", login)
+
+    def refreshed(self) -> None:
+        pass
+
+
+class _Tray(TrayIcon):
+    def __init__(self, ui: WebUI) -> None:
+        super().__init__(
+            ui.twitch.settings, on_show=ui.show_window, on_quit=ui.twitch.request_close
+        )
+        self._store = ui.store
+        self._store.set("icon", self._icon_state)
+
+    def change_icon(self, state: str) -> None:
+        super().change_icon(state)
+        self._store.set("icon", state)
+
+
+class WebUI:
+    def __init__(self, twitch: Twitch) -> None:
+        self.twitch = twitch
+        self._tasks: set[asyncio.Task[Any]] = set()
+        self._start_task: asyncio.Task[None] | None = None
+        self._flush_scheduled = False
+        self.store = Store(self._schedule_flush)
+        self._games: set[str] = set()
+        self._cache = ImageCache(twitch)
+        self._autostart = Autostart(twitch.settings)
+        self._server = WebServer(
+            WEB_PATH,
+            get_state=self.store.full,
+            get_image=self._get_image,
+            run_command=self.run_command,
+        )
+        self._window = WindowProcess(
+            on_closed=twitch.request_close, on_failed=self._open_in_browser
+        )
+        self.status = _Status(self.store)
+        self.websockets = _Websockets(self.store)
+        self.login = _Login(self)
+        self.progress = _Progress(self)
+        self.channels = _Channels(self.store)
+        self.inv = _Inventory(self.store)
+        self.tray = _Tray(self)
+        self._followers = FollowerTracker(twitch, _Followers(self.store))
+        self.store.set("title", WINDOW_TITLE)
+        self.store.set("texts", _.translation)
+        self.store.set("languages", list(_.languages))
+        self.store.set("can_minimize", TrayIcon.SUPPORTED)
+        self.store.set("games", [])
+        self.clear_drop()
+        self._update_settings()
+        self._handler = _LogHandler(self)
+        logger.addHandler(self._handler)
+
+    # background work
+
+    def _create_task(self, coro: Any) -> asyncio.Task[Any]:
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._task_done)
+        return task
+
+    def _task_done(self, task: asyncio.Task[Any]) -> None:
+        self._tasks.discard(task)
+        if not task.cancelled() and (exc := task.exception()) is not None:
+            logger.error("Exception in the web interface", exc_info=exc)
+
+    def _schedule_flush(self) -> None:
+        if not self._flush_scheduled:
+            self._flush_scheduled = True
+            asyncio.get_running_loop().call_later(UPDATE_DELAY, self._flush)
+
+    def _flush(self) -> None:
+        self._flush_scheduled = False
+        self._create_task(self._server.broadcast(self.store.take_updates()))
+
+    async def _get_image(self, image_id: str) -> Path | None:
+        url = self.inv.images.get(image_id)
+        if url is None:
+            return None
+        return await self._cache.get_path(URLType(url))
+
+    # window
+
+    async def _start(self) -> None:
+        try:
+            await self._server.start()
+        except OSError:
+            # nobody could see or stop the application without its interface
+            self.twitch.request_close()
+            raise
+        self._followers.start()
+        if self.twitch.settings.tray and self.tray.SUPPORTED:
+            self.tray.show()
+        else:
+            await self._open_window()
+
+    async def _open_window(self) -> None:
+        self.tray.hide()
+        await self._window.open({
+            "url": self._server.new_url(),
+            "title": WINDOW_TITLE,
+            "width": 1180,
+            "height": 780,
+        })
+
+    def _open_in_browser(self) -> None:
+        # the user can't close the application by closing the browser, so it needs the icon
+        self.tray.show()
+        webopen(self._server.new_url())
+
+    def show_window(self) -> None:
+        if self._window.is_open:
+            self._window.focus()
+        else:
+            self._create_task(self._open_window())
+
+    async def _minimize(self) -> None:
+        self.tray.show()
+        await self._window.close()
+
+    # what the miner calls
+
+    def start(self) -> None:
+        # NOTE: this is called again after every restart of the miner
+        if self._start_task is None:
+            self._start_task = self._create_task(self._start())
+
+    def stop(self) -> None:
+        self._followers.stop()
+
+    async def wait_until_dismissed(self) -> None:
+        await self.twitch.close_requested.wait()
+        await self._window.close()
+        await self._server.stop()
+
+    def close_window(self) -> None:
+        self.tray.stop()
+        logger.removeHandler(self._handler)
+
+    def print(self, message: str) -> None:
+        self.store.log(message)
+
+    def save(self, *, force: bool = False) -> None:
+        self._cache.save(force=force)
+        self.inv.save()
+
+    def set_games(self, games: set[Game]) -> None:
+        self._games.update(game.name for game in games)
+        self.store.set("games", sorted(self._games))
+
+    def update_drop(self, *, silent: bool = False) -> None:
+        countdown = self.twitch.countdown
+        drop = countdown.drop
+        item = None
+        if drop is not None:
+            item = current_drop_item(drop, countdown.seconds, countdown.is_running)
+        self.store.set("drop", item, silent=silent)
+
+    def display_drop(self, drop: TimedDrop) -> None:
+        self.update_drop()
+        self.tray.update_title(drop)
+
+    def clear_drop(self) -> None:
+        self.update_drop()
+        self.tray.update_title(None)
+
+    def grab_attention(self, *, sound: bool = True) -> None:
+        # before the start there's no window yet, and it's going to show up on its own
+        if self._start_task is not None and self._start_task.done():
+            self.show_window()
+
+    # what the user does
+
+    def run_command(self, name: str, args: JsonType) -> None:
+        command = {
+            "switch_channel": self._switch_channel,
+            "reload": self._reload,
+            "refresh_followers": self._refresh_followers,
+            "set_setting": self._set_setting,
+            "open_url": self._open_url,
+            "minimize": self._request_minimize,
+            "logout": self._logout,
+            "quit": self._quit,
+        }.get(name)
+        if command is None:
+            raise CommandError(f"Unknown command: {name}")
+        try:
+            arguments = signature(command).bind(**args)
+        except TypeError as exc:
+            raise CommandError(f"Wrong arguments: {exc}") from exc
+        command(*arguments.args, **arguments.kwargs)
+
+    def _switch_channel(self, *, id: str | None) -> None:
+        channel_id: int | None = None
+        if id is not None:
+            channel_id = next((key for key in self.twitch.channels if str(key) == id), None)
+            if channel_id is None:
+                raise CommandError("Unknown channel")
+        self.twitch.select_channel(channel_id)
+        self.store.set("selected", id)
+        self.twitch.change_state(State.CHANNEL_SWITCH)
+
+    def _reload(self) -> None:
+        self.twitch.change_state(State.INVENTORY_FETCH)
+
+    def _refresh_followers(self) -> None:
+        self._followers.request_refresh()
+
+    def _open_url(self, *, url: str) -> None:
+        if not isinstance(url, str) or not url.startswith(("https://", "http://")):
+            raise CommandError("Only websites can be opened")
+        webopen(url)
+
+    def _request_minimize(self) -> None:
+        if not self.tray.SUPPORTED:
+            raise CommandError("There's no tray on this system")
+        self._create_task(self._minimize())
+
+    def _logout(self) -> None:
+        self._create_task(self.twitch.logout())
+
+    def _quit(self) -> None:
+        self.twitch.request_close()
+
+    def _update_settings(self) -> None:
+        self.store.set(
+            "settings",
+            settings_item(self.twitch.settings, autostart=self._autostart.is_enabled()),
+        )
+
+    def _set_setting(self, *, key: str, value: object) -> None:
+        settings = self.twitch.settings
+        if not isinstance(key, str):
+            raise CommandError("Invalid setting")
+        if key in BOOL_SETTINGS and isinstance(value, bool):
+            setattr(settings, key, value)
+            if key == "autostart_tray" and self._autostart.is_enabled():
+                # the setting is a part of the command that's started
+                self._autostart.set_enabled(True)
+            elif key == "enable_badges_emotes":
+                # this decides which of the campaigns can be mined
+                self.inv.refresh()
+        elif key == "autostart" and isinstance(value, bool):
+            self._autostart.set_enabled(value)
+        elif key == "language" and value in _.languages:
+            settings.language = value
+        elif key == "priority_mode" and value in (mode.name.lower() for mode in PriorityMode):
+            settings.priority_mode = PriorityMode[str(value).upper()]
+        elif key == "proxy" and isinstance(value, str):
+            previous = settings.proxy
+            raw_url = unmask_proxy(value.strip(), previous)
+            if not settings.set_proxy(raw_url) and raw_url:
+                settings.proxy = previous
+                raise CommandError(_("gui", "web", "invalid_proxy"))
+        elif key in ("priority", "exclude") and is_game_list(value):
+            # keep the order, but without duplicates
+            games = list(dict.fromkeys(value))
+            setattr(settings, key, games if key == "priority" else set(games))
+        else:
+            raise CommandError(f"Invalid setting: {key}")
+        self._update_settings()
+
+
+def is_game_list(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(game, str) and game for game in value)
