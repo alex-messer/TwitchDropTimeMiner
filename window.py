@@ -10,10 +10,13 @@ once it ends, the main process either wants the window closed, or doesn't exist 
 """
 from __future__ import annotations
 
+import os
 import sys
 import json
 import threading
 from typing import TextIO, TypedDict
+
+from constants import IS_APPIMAGE
 
 
 # the internal argument that starts this process, handled in main.py
@@ -36,6 +39,12 @@ def _open_stdin() -> TextIO:
     return open(0, encoding="utf8", closefd=False)
 
 
+def _get_bundle_path() -> str | None:
+    if IS_APPIMAGE:
+        return os.path.join(os.environ["APPDIR"], "usr")
+    return getattr(sys, "_MEIPASS", None)
+
+
 def _is_supported() -> bool:
     if sys.platform != "win32":
         return True
@@ -47,6 +56,10 @@ def _is_supported() -> bool:
 def run() -> int:
     stdin = _open_stdin()
     config: WindowConfig = json.loads(stdin.readline())
+    if sys.platform == "linux" and (bundle_path := _get_bundle_path()) is not None:
+        # the bundled WebKitGTK looks for its helper processes there,
+        # see build.spec and appimage/AppImageBuilder.yml
+        os.chdir(bundle_path)
     try:
         import webview
         from webview.errors import WebViewException

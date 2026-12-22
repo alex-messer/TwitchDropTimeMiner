@@ -119,6 +119,11 @@ jobs:
         run: |
           pyinstaller build.spec
 
+      - name: Check the application window
+        run: |
+          python3 -m pip install psutil
+          python3 tools/probe.py -- "dist/Twitch Drops Miner.exe"
+
       - name: Create release folder
         run: |
           $FolderName = 'Twitch Drops Miner'
@@ -172,6 +177,11 @@ jobs:
         run: |
           pyinstaller build.spec --noconfirm
 
+      - name: Check the application window
+        run: |
+          python3 -m pip install psutil
+          python3 tools/probe.py -- "dist/Twitch Drops Miner.app/Contents/MacOS/Twitch Drops Miner"
+
       - name: Create release folder and Zip
         run: |
           FOLDER="Twitch Drops Miner"
@@ -224,7 +234,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt update
-          sudo apt install libgirepository1.0-dev gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1 python3-tk
+          sudo apt install libgirepository1.0-dev gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1 gir1.2-webkit2-4.1 python3-tk
 
       - name: Install project dependencies
         run: |
@@ -251,6 +261,13 @@ jobs:
       - name: Create portable executable
         run: |
           LD_LIBRARY_PATH=/tmp/libXft/lib xvfb-run --auto-servernum pyinstaller build.spec
+
+      - name: Check the application window
+        run: |
+          # the bundled WebKitGTK has to work without the one installed on the system
+          sudo apt remove -y libwebkit2gtk-4.1-0
+          python3 -m pip install psutil
+          xvfb-run --auto-servernum python3 tools/probe.py -- "dist/Twitch Drops Miner"
 
       - name: Show PyInstaller warnings
         run: |
@@ -320,6 +337,14 @@ jobs:
           PYTHON_VERSION: ${{env.PYTHON_VERSION}}
         run: |
           appimage-builder --recipe appimage/AppImageBuilder.yml
+
+      - name: Check the application window
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          sudo apt install xvfb
+          python3 -m pip install psutil aiohttp Pillow
+          xvfb-run --auto-servernum python3 tools/probe.py -- ./*.AppImage
 
       - name: Create release folder
         run: |

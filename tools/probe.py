@@ -14,6 +14,7 @@ import json
 import asyncio
 from time import time
 from pathlib import Path
+from contextlib import suppress
 
 import psutil
 from PIL import Image
@@ -110,6 +111,8 @@ async def main(command: list[str]) -> int:
     }
     # closing stdin has to end the window, just like the end of the main process does
     process.stdin.close()
+    with suppress(asyncio.TimeoutError):
+        await asyncio.wait_for(process.wait(), CLOSE_TIMEOUT)
     _, alive = await asyncio.to_thread(psutil.wait_procs, processes, CLOSE_TIMEOUT)
     report["left_behind"] = [p.name() for p in alive if p.is_running()]
     for p in alive:

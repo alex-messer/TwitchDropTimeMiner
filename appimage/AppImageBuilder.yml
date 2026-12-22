@@ -34,6 +34,12 @@ script:
   - find "$TARGET_APPDIR" -type f -print0 | xargs -0 file | grep -F 'not stripped' | cut -f1 -d':' | sort -V | xargs -r strip -s -v
 
 AppDir:
+  # WebKitGTK starts its helper processes from an absolute path set at compile time.
+  # This makes that path relative, while window.py sets the working directory it refers to.
+  # NOTE: both paths have to be of the same length.
+  after_bundle:
+    - sed -i "s|/usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1|././/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1|g" "$TARGET_APPDIR/usr/lib/{{ARCH}}-linux-gnu/libwebkit2gtk-4.1.so.0"
+
   app_info:
     id: io.github.devilxd.twitchdropsminer
     name: Twitch Drops Miner
@@ -56,6 +62,7 @@ AppDir:
 
     include:
       - gir1.2-ayatanaappindicator3-0.1
+      - gir1.2-webkit2-4.1
       - python3-tk
 
     exclude:
@@ -67,37 +74,27 @@ AppDir:
       - humanity-icon-theme
       - libavahi-client3
       - libavahi-common3
-      - libbrotli1
       - libcolord2
       - libcups2
       - libdb5.3
       - libdconf1
       - libgmp10
       - libgnutls30
-      - libgssapi-krb5-2
       - libhogweed5
       - libicu66
       - libjson-glib-1.0-0
-      - libk5crypto3
-      - libkrb5-3
-      - libkrb5support0
-      - liblcms2-2
       - libncursesw6
       - libnettle7
       - libp11-kit0
       - libpangoxft-1.0-0
-      - libpsl5
       - librest-0.7-0
       - libsoup2.4-1
       - libsoup-gnome2.4-1
-      - libsqlite3-0
       - libtasn1-6
       - libtiff5
       - libtinfo6
-      - libunistring2
       - libwebp6
       - libxft2 # We'll ship our own, updated version of this library.
-      - libxml2
       - mime-support
       - readline-common
       - tzdata

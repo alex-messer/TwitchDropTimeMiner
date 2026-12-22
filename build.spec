@@ -84,6 +84,37 @@ if sys.platform == "linux":
     )
     binaries.append((libraries_path / "libayatana-appindicator3.so.1", "."))
 
+    # WebKitGTK shows the web interface. It's bundled, because the one installed on the system
+    # may need newer libraries than the ones bundled here.
+    webkit_name = "webkit2gtk-4.1"
+    webkit_path = libraries_path / webkit_name
+    if not webkit_path.exists():
+        raise FileNotFoundError(str(webkit_path))
+    for typelib in ("WebKit2-4.1", "WebKit2WebExtension-4.1", "JavaScriptCore-4.1", "Soup-3.0"):
+        datas.append(
+            (libraries_path / f"girepository-1.0/{typelib}.typelib", "gi_typelibs")
+        )
+    # WebKitGTK starts its helper processes from an absolute path set at compile time.
+    # This makes that path relative, while window.py sets the working directory it refers to.
+    helpers_path = webkit_path.relative_to("/usr").as_posix()
+    webkit_library = Path("build", f"lib{webkit_name}.so.0").resolve()
+    webkit_library.parent.mkdir(exist_ok=True)
+    webkit_library.write_bytes(
+        (libraries_path / webkit_library.name).read_bytes().replace(
+            # both have to be of the same length
+            f"/usr/{helpers_path}".encode(), f"././/{helpers_path}".encode()
+        )
+    )
+    binaries.append((webkit_library, "."))
+    for helper in webkit_path.glob("WebKit*Process"):
+        binaries.append((helper, helpers_path))
+    binaries.append(
+        (
+            webkit_path / "injected-bundle/libwebkit2gtkinjectedbundle.so",
+            f"{helpers_path}/injected-bundle",
+        )
+    )
+
     hiddenimports.extend([
         "gi.repository.Gtk",
         "gi.repository.GObject",
@@ -106,8 +137,6 @@ a = Analysis(
 
 # Exclude unneeded Linux libraries (supports globbing)
 excluded_binaries = [
-    "libicudata.so.*",
-    "libicuuc.so.*",
     "librsvg-*.so.*"
 ]
 a.binaries = [
