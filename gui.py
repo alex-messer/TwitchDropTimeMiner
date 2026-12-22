@@ -9,6 +9,7 @@ import asyncio
 import logging
 import plistlib
 import tkinter as tk
+from time import time
 from pathlib import Path
 from collections import abc
 from textwrap import dedent
@@ -21,7 +22,6 @@ from tkinter import Tk, ttk, StringVar, DoubleVar, IntVar
 from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TextIO, TYPE_CHECKING
 
 from yarl import URL
-from PIL.ImageTk import PhotoImage
 from PIL import Image as Image_module
 
 if sys.platform == "win32":
@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from twitch import Twitch
     from channel import Channel
     from settings import Settings
+    from constants import URLType
     from inventory import DropsCampaign, TimedDrop
 
 
@@ -1462,6 +1463,9 @@ class CampaignDisplay(TypedDict):
 
 
 class InventoryOverview:
+    CAMPAIGN_IMAGE_SIZE = (108, 144)
+    BENEFIT_IMAGE_SIZE = (80, 80)
+
     def __init__(self, manager: GUIManager, master: ttk.Widget):
         self._manager = manager
         self._cache: ImageCache = manager._cache
@@ -1548,6 +1552,16 @@ class InventoryOverview:
         self._canvas.create_window(0, 0, anchor="nw", window=self._main_frame)
         self._campaigns: dict[DropsCampaign, CampaignDisplay] = {}
         self._drops: dict[str, ttk.Label] = {}
+        self._image_tasks: set[asyncio.Task[None]] = set()
+        self._images_started: float = 0.0
+        self._update_scheduled: bool = False
+        # empty images, that reserve the space until the real ones are loaded
+        self._campaign_placeholder = tk.PhotoImage(
+            master=master, width=self.CAMPAIGN_IMAGE_SIZE[0], height=self.CAMPAIGN_IMAGE_SIZE[1]
+        )
+        self._benefit_placeholder = tk.PhotoImage(
+            master=master, width=self.BENEFIT_IMAGE_SIZE[0], height=self.BENEFIT_IMAGE_SIZE[1]
+        )
 
     def configure_theme(self, *, bg: str):
         # Canvas background needs manual control
@@ -1605,6 +1619,16 @@ class InventoryOverview:
             self._update_visibility(campaign)
         self._canvas_update()
 
+    def _schedule_canvas_update(self) -> None:
+        # adding many campaigns in a row needs only a single update
+        if not self._update_scheduled:
+            self._update_scheduled = True
+            self._canvas.after(100, self._scheduled_canvas_update)
+
+    def _scheduled_canvas_update(self) -> None:
+        self._update_scheduled = False
+        self._canvas_update()
+
     def _canvas_update(self, event: tk.Event[tk.Canvas] | None = None):
         self._canvas.update_idletasks()
         self._canvas.configure(scrollregion=self._canvas.bbox("all"))
@@ -1619,6 +1643,9 @@ class InventoryOverview:
         scroll(delta, "units")
 
     async def add_campaign(self, campaign: DropsCampaign) -> None:
+        """
+        Adds the campaign without waiting for its images - those are loaded in the background.
+        """
         campaign_frame = ttk.Frame(self._main_frame, relief="ridge", borderwidth=1, padding=4)
         campaign_frame.grid(column=0, row=len(self._campaigns), sticky="nsew", pady=3)
         campaign_frame.rowconfigure(4, weight=1)
@@ -1634,9 +1661,6 @@ class InventoryOverview:
             campaign_frame, text=status_text, takefocus=False, foreground=status_color
         )
         status_label.grid(column=1, row=1, sticky="w", padx=4)
-        # NOTE: We have to save the campaign's frame and status before any awaits happen,
-        # otherwise the len(self._campaigns) call may overwrite an existing frame,
-        # if the campaigns are added concurrently.
         self._campaigns[campaign] = {
             "frame": campaign_frame,
             "status": status_label,
@@ -1690,8 +1714,10 @@ class InventoryOverview:
             takefocus=False,
         ).grid(column=1, row=4, sticky="nw", padx=4)
         # Image
-        campaign_image = await self._cache.get(campaign.image_url, size=(108, 144))
-        ttk.Label(campaign_frame, image=campaign_image).grid(column=0, row=1, rowspan=4)
+        images: list[tuple[ttk.Label, URLType, tuple[int, int]]] = []
+        image_label = ttk.Label(campaign_frame, image=self._campaign_placeholder)
+        image_label.grid(column=0, row=1, rowspan=4)
+        images.append((image_label, campaign.image_url, self.CAMPAIGN_IMAGE_SIZE))
         # Drops separator
         ttk.Separator(
             campaign_frame, orient="vertical", takefocus=False
@@ -1705,24 +1731,54 @@ class InventoryOverview:
             drop_frame.grid(column=i, row=0, padx=4)
             benefits_frame = ttk.Frame(drop_frame)
             benefits_frame.grid(column=0, row=0)
-            benefit_images: list[PhotoImage] = await asyncio.gather(
-                *(self._cache.get(benefit.image_url, (80, 80)) for benefit in drop.benefits)
-            )
-            for i, benefit, image in zip(range(len(drop.benefits)), drop.benefits, benefit_images):
-                ttk.Label(
+            for j, benefit in enumerate(drop.benefits):
+                benefit_label = ttk.Label(
                     benefits_frame,
                     text=benefit.name,
-                    image=image,
+                    image=self._benefit_placeholder,
                     compound="bottom",
-                ).grid(column=i, row=0, padx=5)
+                )
+                benefit_label.grid(column=j, row=0, padx=5)
+                images.append((benefit_label, benefit.image_url, self.BENEFIT_IMAGE_SIZE))
             self._drops[drop.id] = label = ttk.Label(drop_frame, justify=tk.CENTER)
             self.update_progress(drop, label)
             label.grid(column=0, row=1)
         if self._manager.tabs.current_tab() == 1:
             self._update_visibility(campaign)
-            self._canvas_update()
+            self._schedule_canvas_update()
+        self._load_images(images)
+        # let the rest of the application run between the campaigns
+        await asyncio.sleep(0)
+
+    def _load_images(self, images: list[tuple[ttk.Label, URLType, tuple[int, int]]]) -> None:
+        if not self._image_tasks:
+            self._images_started = time()
+        for label, url, size in images:
+            task = asyncio.create_task(self._load_image(label, url, size))
+            self._image_tasks.add(task)
+            task.add_done_callback(self._image_done)
+
+    async def _load_image(self, label: ttk.Label, url: URLType, size: tuple[int, int]) -> None:
+        label.config(image=await self._cache.get(url, size))
+
+    def _image_done(self, task: asyncio.Task[None]) -> None:
+        self._image_tasks.discard(task)
+        if task.cancelled():
+            return
+        if (exc := task.exception()) is not None:
+            logger.error("Exception while loading an image", exc_info=exc)
+        if not self._image_tasks:
+            logger.info(f"Campaign images loaded in {time() - self._images_started:.2f}s")
+            self._cache.save()
+
+    def stop(self) -> None:
+        # stop loading the images
+        for task in self._image_tasks:
+            task.cancel()
+        self._image_tasks.clear()
 
     def clear(self) -> None:
+        self.stop()
         for child in self._main_frame.winfo_children():
             child.destroy()
         self._drops.clear()
@@ -2658,6 +2714,7 @@ class GUIManager:
 
     def stop(self):
         self.progress.stop_timer()
+        self.inv.stop()
         if self._poll_task is not None:
             self._poll_task.cancel()
             self._poll_task = None
