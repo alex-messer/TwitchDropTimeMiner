@@ -17,6 +17,12 @@ Available command line arguments:
 	The file contains anonymous raw Twitch API data, studying of which can help troubleshoot
 	issues with the application. The application automatically closes shortly after launching,
 	once dumping is finished.
+• --headless
+	Start the application without any window or tray icon, for example on a server. The login code
+	and everything that happens is written to the console.
+• --new-ui
+	Start the application with its new interface, which is still being tested. It can't be used
+	together with --headless.
 • --version
 	Show application version information.
 
