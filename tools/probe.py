@@ -4,7 +4,7 @@ Measures the application window, and checks that no process is left behind after
     python tools/probe.py                    runs the window from source
     python tools/probe.py -- path/to/app     runs the window of a built package
 
-Needs psutil. The results are printed as JSON.
+Needs psutil. The results are printed as JSON, for the first start and for another one.
 """
 from __future__ import annotations
 
@@ -128,4 +128,6 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["--"]:
         args = args[1:]
-    sys.exit(asyncio.run(main(args or [sys.executable, str(ROOT / "main.py")])))
+    command = args or [sys.executable, str(ROOT / "main.py")]
+    # the first start has to read everything from the disk, and is a lot slower on a new system
+    sys.exit(asyncio.run(main(command)) or asyncio.run(main(command)))

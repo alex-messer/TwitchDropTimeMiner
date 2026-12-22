@@ -36,9 +36,10 @@ script:
 AppDir:
   # WebKitGTK starts its helper processes from an absolute path set at compile time.
   # This makes that path relative, while window.py sets the working directory it refers to.
+  # Only the path of the helpers ends right there, the other one is handled by path_mappings.
   # NOTE: both paths have to be of the same length.
   after_bundle:
-    - sed -i "s|/usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1|././/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1|g" "$TARGET_APPDIR/usr/lib/{{ARCH}}-linux-gnu/libwebkit2gtk-4.1.so.0"
+    - sed -i "s|/usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1\\x00|././/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1\\x00|g" "$TARGET_APPDIR/usr/lib/{{ARCH}}-linux-gnu/libwebkit2gtk-4.1.so.0"
 
   app_info:
     id: io.github.devilxd.twitchdropsminer
@@ -69,7 +70,6 @@ AppDir:
       - adwaita-icon-theme
       - dconf-service
       - glib-networking-services
-      - gsettings-desktop-schemas
       - hicolor-icon-theme
       - humanity-icon-theme
       - libavahi-client3
@@ -136,7 +136,6 @@ AppDir:
       - usr/share/doc-base
       - usr/share/gcc
       - usr/share/gdb
-      - usr/share/glib-2.0
       - usr/share/lintian
       - usr/share/man
       - usr/share/pixmaps
@@ -144,6 +143,8 @@ AppDir:
       - usr/share/themes
 
   runtime:
+    path_mappings:
+      - /usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1:$APPDIR/usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1
     preserve:
       # The dynamic linker of every other program is set to a path that's relative to a folder
       # AppRun enters for each start. WebKitGTK uses posix_spawn, which AppRun doesn't handle.
