@@ -342,7 +342,8 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
-          sudo apt install xvfb
+          # the graphics libraries belong to the drivers, so they are never bundled
+          sudo apt install -y xvfb libegl1 libgl1 libgles2
           python3 -m pip install psutil aiohttp Pillow
           xvfb-run --auto-servernum python3 tools/probe.py -- ./*.AppImage
 
