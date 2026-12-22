@@ -6,6 +6,8 @@
         "goes_online": "{channel} ist ONLINE gegangen, wechseln...",
         "goes_offline": "{channel} ist OFFLINE gegangen, wechseln...",
         "claimed_drop": "Drop abgeholt: {drop}",
+        "claimed_points": "Bonuspunkte abgeholt: +{points} ({channel})",
+        "streak_points": "Zuschauserie verlängert: +{points} ({channel})",
         "no_channel": "Keine teilnehmenden Kanäle online. Warten auf Kanäle...",
         "no_campaign": "Keine aktiven Kampagnen verfügbar. Warten auf neue Kampagne..."
     },
@@ -46,6 +48,7 @@
         "tabs": {
             "main": "Hauptseite",
             "inventory": "Inventar",
+            "followers": "Gefolgt",
             "settings": "Einstellungen",
             "help": "Hilfe"
         },
@@ -128,14 +131,47 @@
             "percent_progress": "{percent} von {minutes} Minuten",
             "minutes_progress": "{minutes} Minuten"
         },
+        "followers": {
+            "name": "Gefolgte Live-Kanäle",
+            "channel": "Kanal",
+            "game": "Spiel",
+            "viewers": "Zuschauer",
+            "title": "Titel",
+            "points": "Gesamt",
+            "change": "Δ",
+            "earned": "Verdient",
+            "claimed": "Abgeholt",
+            "streak": "Serie",
+            "refresh": "Aktualisieren",
+            "loading": "Wird geladen...",
+            "not_logged_in": "Melde dich an, um gefolgte Kanäle zu sehen.",
+            "no_live": "Zurzeit ist kein gefolgter Kanal live.",
+            "last_updated": "Aktualisiert: {time}"
+        },
         "settings": {
             "general": {
                 "name": "Allgemein",
                 "autostart": "Autostart: ",
                 "tray": "Autostart ins System Tray: ",
-                "priority_only": "Nur Priorität: ",
+                "tray_notifications": "Tray-Benachrichtigungen: ",
                 "dark_mode": "Dunkler Modus: ",
-                "proxy": "Proxy (Erfordert Neustart):"
+                "autoclaim_points": "Kanalpunkte automatisch abholen: ",
+                "extend_streaks": "Zuschauserien verlängern: ",
+                "priority_mode": "Prioritätsmodus: ",
+                "proxy": "Proxy (Erfordert Neustart):",
+                "priority_only": "Nur Priorität: "
+            },
+            "advanced": {
+                "name": "Erweitert",
+                "warning": "Achtung!",
+                "warning_text": "Diese Optionen können zu Fehlverhalten führen.\nWenn Probleme auftreten, schalte sie alle aus.",
+                "enable_badges_emotes": "Eingeschränkte Unterstützung für Badges und Emotes: ",
+                "available_drops_check": "Verfügbare Drops zusätzlich prüfen: "
+            },
+            "priority_modes": {
+                "priority_only": "Nur Prioritätsliste",
+                "ending_soonest": "Bald endende zuerst",
+                "low_availability": "Geringe Verfügbarkeit zuerst"
             },
             "game_name": "Spiel",
             "priority": "Priorität",
@@ -152,7 +188,44 @@
             "how_it_works": "So funktioniert's",
             "how_it_works_text": "Alle ~60 Sekunden sendet die Anwendung ein \"Minute zugesehen\" Ereignis an den Kanal, dem gerade zugesehen wird.\nDies reicht aus, um den Drop voranzutreiben. Auf diese Weise ist es nicht nötig den Stream herunterzuladen und spart Bandbreite.\nUm den Online- oder Offline-Status der Kanäle aktuell zu halten, wird eine Websocket-Verbindung eingerichtet,\ndie die Kanäle auf ihren Status überprüft.",
             "getting_started": "Erste Schritte",
-            "getting_started_text": "• In der Anwendung anmelden.\n• Stelle sicher, dass das Twitch-Konto mit allen Kampagnen verknüpft ist, an denen Interesse besteht.\n• Sollen alle Drops bearbeitet werden, entferne den Haken bei \"Nur Priorität\" und drücke \"Neu laden\".\n• Sollen nur bestimmte Spiele in betracht gezogen werden, verwende die \"Priorität\" Liste um die Wahl nach Spielen einzugrenzen.\n• Die Liste priorisiert von oben nach unten.\n• Die Option \"Nur Priorität\" verhindert, dass Spiele, die nicht auf der Prioritätenliste stehen, bearbeitet werden.\n• Mit der Liste \"Ausschließen\", ist es möglich Spiele zu filtern, die niemals in betracht gezogen werden sollen.\n• Wenn Listen oder Optionen angepasst wurden, muss \"Neu laden\" gedrückt werden, damit die Änderungen übernommen werden."
+            "getting_started_text": "• In der Anwendung anmelden.\n• Stelle sicher, dass das Twitch-Konto mit allen Kampagnen verknüpft ist, an denen Interesse besteht.\n• Sollen alle Drops bearbeitet werden, entferne den Haken bei \"Nur Priorität\" und drücke \"Neu laden\".\n• Sollen nur bestimmte Spiele in betracht gezogen werden, verwende die \"Priorität\" Liste um die Wahl nach Spielen einzugrenzen.\n• Die Liste priorisiert von oben nach unten.\n• Die Option \"Nur Priorität\" verhindert, dass Spiele, die nicht auf der Prioritätenliste stehen, bearbeitet werden.\n• Mit der Liste \"Ausschließen\", ist es möglich Spiele zu filtern, die niemals in betracht gezogen werden sollen.\n• Wenn Listen oder Optionen angepasst wurden, muss \"Neu laden\" gedrückt werden, damit die Änderungen übernommen werden.",
+            "invalidate": {
+                "button": "Abmelden",
+                "text": "Anmeldung ungültig machen (abmelden):"
+            }
+        },
+        "web": {
+            "overview": "Übersicht",
+            "campaigns": "Kampagnen",
+            "diagnostics": "Diagnose",
+            "connection_lost": "Verbindung unterbrochen, wird wiederhergestellt...",
+            "session_expired": "Diese Seite ist nicht mehr verbunden. Öffne das Fenster erneut über das Tray-Symbol.",
+            "stale": "Letzter bekannter Stand, wird aktualisiert...",
+            "nothing_mined": "Zurzeit wird kein Drop gesammelt",
+            "watching": "Aktiver Kanal",
+            "up_next": "Als Nächstes",
+            "current_drop": "Aktueller Drop",
+            "no_campaigns": "Keine Kampagne passt zu den Filtern.",
+            "no_channels": "Noch keine Kanäle vorhanden.",
+            "search": "Kampagnen und Spiele suchen",
+            "enter_code": "Gib diesen Code auf der Aktivierungsseite von Twitch ein:",
+            "open_activation": "Aktivierungsseite öffnen",
+            "automatic": "Automatisch wählen",
+            "link_account": "Konto verknüpfen",
+            "minutes": "{current} von {total} Minuten",
+            "drops_claimed": "{claimed} von {total} Drops abgeholt",
+            "move_up": "{game} nach oben",
+            "move_down": "{game} nach unten",
+            "remove": "{game} entfernen",
+            "drag_hint": "Ziehe die Spiele in die gewünschte Reihenfolge oder nutze die Pfeile.",
+            "sort_by": "Sortieren nach",
+            "unsorted": "Unsortiert",
+            "add": "Hinzufügen",
+            "save": "Speichern",
+            "minimize": "Minimieren",
+            "language": "Sprache",
+            "restart_required": "Wirkt erst nach einem Neustart",
+            "invalid_proxy": "Die Proxy-Adresse braucht einen Host und einen Port."
         }
     }
 }

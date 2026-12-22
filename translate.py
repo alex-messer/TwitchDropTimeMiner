@@ -234,6 +234,40 @@ class GUIHelp(TypedDict):
     invalidate: GUIHelpInvalidate
 
 
+class GUIWeb(TypedDict):
+    overview: str
+    campaigns: str
+    diagnostics: str
+    connection_lost: str
+    session_expired: str
+    stale: str
+    nothing_mined: str
+    watching: str
+    up_next: str
+    current_drop: str
+    no_campaigns: str
+    no_channels: str
+    search: str
+    enter_code: str
+    open_activation: str
+    automatic: str
+    link_account: str
+    minutes: str
+    drops_claimed: str
+    move_up: str
+    move_down: str
+    remove: str
+    drag_hint: str
+    sort_by: str
+    unsorted: str
+    add: str
+    save: str
+    minimize: str
+    language: str
+    restart_required: str
+    invalid_proxy: str
+
+
 class GUIMessages(TypedDict):
     output: str
     status: GUIStatus
@@ -247,6 +281,7 @@ class GUIMessages(TypedDict):
     followers: GUIFollowers
     settings: GUISettings
     help: GUIHelp
+    web: GUIWeb
 
 
 class Translation(TypedDict):
@@ -491,6 +526,42 @@ default_translation: Translation = {
                 "text": "Invalidate the authentication token (log out):",
             },
         },
+        "web": {
+            "overview": "Overview",
+            "campaigns": "Campaigns",
+            "diagnostics": "Diagnostics",
+            "connection_lost": "Connection lost, reconnecting...",
+            "session_expired": (
+                "This page is no longer connected. Open the window again "
+                "from the tray icon."
+            ),
+            "stale": "Showing the last known state, updating...",
+            "nothing_mined": "Nothing is being mined right now",
+            "watching": "Watching",
+            "up_next": "Up next",
+            "current_drop": "Current drop",
+            "no_campaigns": "No campaigns match the filters.",
+            "no_channels": "There are no channels yet.",
+            "search": "Search campaigns and games",
+            "enter_code": "Enter this code on the Twitch activation page:",
+            "open_activation": "Open the activation page",
+            "automatic": "Choose automatically",
+            "link_account": "Link account",
+            "minutes": "{current} of {total} minutes",
+            "drops_claimed": "{claimed} of {total} drops claimed",
+            "move_up": "Move {game} up",
+            "move_down": "Move {game} down",
+            "remove": "Remove {game}",
+            "drag_hint": "Drag the games to change their order, or use the arrow buttons.",
+            "sort_by": "Sort by",
+            "unsorted": "Not sorted",
+            "add": "Add",
+            "save": "Save",
+            "minimize": "Minimize",
+            "language": "Language",
+            "restart_required": "Takes effect after a restart",
+            "invalid_proxy": "The proxy address needs a host and a port.",
+        },
     },
 }
 
@@ -516,6 +587,10 @@ class Translator:
     @property
     def languages(self) -> abc.Iterable[str]:
         return iter(self._langs)
+
+    @property
+    def translation(self) -> Translation:
+        return self._translation
 
     @property
     def current(self) -> str:
