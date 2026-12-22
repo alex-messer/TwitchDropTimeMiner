@@ -20,7 +20,6 @@ from datetime import datetime, timedelta, timezone
 from tkinter import Tk, ttk, StringVar, DoubleVar, IntVar
 from typing import Any, Union, Tuple, TypedDict, NoReturn, Generic, TextIO, TYPE_CHECKING
 
-import pystray
 from yarl import URL
 from PIL.ImageTk import PhotoImage
 from PIL import Image as Image_module
@@ -55,6 +54,8 @@ if sys.platform == "win32":
 
 
 if TYPE_CHECKING:
+    import pystray
+
     from twitch import Twitch
     from channel import Channel
     from settings import Settings
@@ -1081,6 +1082,7 @@ class ChannelList:
 class FollowerTab:
     _TAB_INDEX = 2
     _REFRESH_INTERVAL = 60  # seconds between auto-refreshes
+    _REFRESH_TIMEOUT = 45  # seconds before a single refresh is given up on
     _NUMERIC_COLUMNS = frozenset((
         "viewers", "points", "change", "earned", "claimed", "streak",
     ))
@@ -1234,13 +1236,15 @@ class FollowerTab:
             balance, _ = await twitch.get_points_context(ch._login)
             return balance
 
+        async def fetch() -> tuple[list[Channel], list[int]]:
+            channels = await twitch.get_followed_live_channels()
+            return channels, await asyncio.gather(*(get_points(ch) for ch in channels))
+
         try:
-            async with asyncio.timeout(45):
-                channels = await twitch.get_followed_live_channels()
-                points_list = await asyncio.gather(
-                    *(get_points(ch) for ch in channels)
-                )
-        except TimeoutError:
+            # NOTE: asyncio.timeout and TimeoutError being the same as asyncio.TimeoutError
+            # are both Python 3.11+, while 3.10 has to be supported too
+            channels, points_list = await asyncio.wait_for(fetch(), self._REFRESH_TIMEOUT)
+        except asyncio.TimeoutError:
             self._status_label.config(text="Refresh timed out, retrying...")
             return
         except Exception as exc:
@@ -1356,6 +1360,10 @@ class TrayIcon:
         return ''.join(title_parts)
 
     def _start(self):
+        # Imported here instead of at the module level, because on Linux importing pystray can
+        # require a display, which isn't available when running with --headless on a server.
+        import pystray
+
         loop = asyncio.get_running_loop()
         drop = self._manager.progress._drop
 
