@@ -144,6 +144,10 @@ AppDir:
       - usr/share/themes
 
   runtime:
+    preserve:
+      # The dynamic linker of every other program is set to a path that's relative to a folder
+      # AppRun enters for each start. WebKitGTK uses posix_spawn, which AppRun doesn't handle.
+      - usr/lib/{{ARCH}}-linux-gnu/webkit2gtk-4.1/WebKit*Process
     env:
       PATH: '${APPDIR}/usr/bin:${PATH}'
       PYTHONHOME: '${APPDIR}/usr'
