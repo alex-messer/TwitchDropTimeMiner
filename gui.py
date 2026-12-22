@@ -1084,6 +1084,7 @@ class FollowerTab:
     _TAB_INDEX = 2
     _REFRESH_INTERVAL = 60  # seconds between auto-refreshes
     _REFRESH_TIMEOUT = 45  # seconds before a single refresh is given up on
+    _MAX_PARALLEL = 3  # points requests running at once
     _NUMERIC_COLUMNS = frozenset((
         "viewers", "points", "change", "earned", "claimed", "streak",
     ))
@@ -1237,14 +1238,14 @@ class FollowerTab:
             balance, _ = await twitch.get_points_context(ch._login)
             return balance
 
-        async def fetch() -> tuple[list[Channel], list[int]]:
-            channels = await twitch.get_followed_live_channels()
-            return channels, await asyncio.gather(*(get_points(ch) for ch in channels))
-
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self._REFRESH_TIMEOUT
         try:
             # NOTE: asyncio.timeout and TimeoutError being the same as asyncio.TimeoutError
             # are both Python 3.11+, while 3.10 has to be supported too
-            channels, points_list = await asyncio.wait_for(fetch(), self._REFRESH_TIMEOUT)
+            channels = await asyncio.wait_for(
+                twitch.get_followed_live_channels(), self._REFRESH_TIMEOUT
+            )
         except asyncio.TimeoutError:
             self._status_label.config(text="Refresh timed out, retrying...")
             return
@@ -1252,56 +1253,93 @@ class FollowerTab:
             self._status_label.config(text=str(exc) or "Error")
             return
 
-        table = self._table
-        seen: set[str] = set()
-        for channel, points in zip(channels, points_list):
-            login = channel._login
-            seen.add(login)
-            self._urls[login] = str(channel.url)
-            if login not in self._baseline_points:
-                self._baseline_points[login] = points
-            earned = points - self._baseline_points[login]
-            stats = twitch.points_stats.get(channel.id)
-            claimed = stats.claimed if stats is not None else 0
-            streak = stats.streak_points if stats is not None else 0
-            previous = self._prev_values.get(login)
-            self._prev_values[login] = (points, claimed, streak)
-            changed = previous is not None and previous != (points, claimed, streak)
-            if changed:
-                delta = points - previous[0]
-                self._last_change[login] = f"{delta:+,}" if delta else "•"
-            game = str(channel.game or "")
-            viewers = f"{channel.viewers:,}" if channel.viewers is not None else ""
-            title = channel._stream.title if channel._stream is not None else ""
-            points_str = f"{points:,}" if points else ""
-            earned_str = f"+{earned:,}" if earned > 0 else ""
-            claimed_str = str(claimed) if claimed else ""
-            streak_str = f"+{streak:,}" if streak else ""
-            values = (
-                channel.name, game, viewers, title,
-                points_str, self._last_change.get(login, ""),
-                earned_str, claimed_str, streak_str,
-            )
-            tags: tuple[str, ...] = ("changed",) if changed else ()
-            if table.exists(login):
-                table.item(login, values=values, tags=tags)
-            else:
-                table.insert("", "end", iid=login, values=values, tags=tags)
-        for iid in table.get_children():
-            if iid not in seen:
-                table.delete(iid)
-                self._prev_values.pop(iid, None)
-                self._last_change.pop(iid, None)
-                self._urls.pop(iid, None)
-        if self._sort_column is not None:
-            self._resort(self._sort_column, self._sort_reverse)
+        # show the channels right away, their points are filled in as they arrive
+        self._remove_missing({channel._login for channel in channels})
+        for channel in channels:
+            self._show_channel(channel)
+        self._restore_sort()
         if not channels:
             self._status_label.config(text=_("gui", "followers", "no_live"))
+            return
+
+        # NOTE: The GQL rate limit is shared with the miner,
+        # so requesting everything at once would make it wait for all of the channels here
+        semaphore = asyncio.Semaphore(self._MAX_PARALLEL)
+
+        async def load_points(channel: Channel) -> None:
+            async with semaphore:
+                points = await get_points(channel)
+            self._show_points(channel, points)
+
+        tasks = [asyncio.create_task(load_points(channel)) for channel in channels]
+        try:
+            done, pending = await asyncio.wait(tasks, timeout=max(deadline - loop.time(), 0))
+        finally:
+            for task in tasks:
+                task.cancel()
+        self._restore_sort()
+        errors = [exc for task in done if (exc := task.exception()) is not None]
+        if errors:
+            self._status_label.config(text=str(errors[0]) or "Error")
+        elif pending:
+            self._status_label.config(text="Refresh timed out, retrying...")
         else:
             now = datetime.now().strftime("%H:%M:%S")
             self._status_label.config(
                 text=_("gui", "followers", "last_updated").format(time=now)
             )
+
+    def _restore_sort(self) -> None:
+        if self._sort_column is not None:
+            self._resort(self._sort_column, self._sort_reverse)
+
+    def _remove_missing(self, logins: set[str]) -> None:
+        for iid in self._table.get_children():
+            if iid not in logins:
+                self._table.delete(iid)
+                self._prev_values.pop(iid, None)
+                self._last_change.pop(iid, None)
+                self._urls.pop(iid, None)
+
+    def _show_channel(self, channel: Channel) -> None:
+        # updates everything besides the points
+        table = self._table
+        login = channel._login
+        self._urls[login] = str(channel.url)
+        values = {
+            "channel": channel.name,
+            "game": str(channel.game or ""),
+            "viewers": f"{channel.viewers:,}" if channel.viewers is not None else "",
+            "title": channel._stream.title if channel._stream is not None else "",
+        }
+        if not table.exists(login):
+            table.insert("", "end", iid=login)
+        for column, value in values.items():
+            table.set(login, column, value)
+
+    def _show_points(self, channel: Channel, points: int) -> None:
+        table = self._table
+        login = channel._login
+        earned = points - self._baseline_points.setdefault(login, points)
+        stats = self._manager._twitch.points_stats.get(channel.id)
+        claimed = stats.claimed if stats is not None else 0
+        streak = stats.streak_points if stats is not None else 0
+        previous = self._prev_values.get(login)
+        self._prev_values[login] = (points, claimed, streak)
+        changed = previous is not None and previous != (points, claimed, streak)
+        if changed:
+            delta = points - previous[0]
+            self._last_change[login] = f"{delta:+,}" if delta else "•"
+        values = {
+            "points": f"{points:,}" if points else "",
+            "change": self._last_change.get(login, ""),
+            "earned": f"+{earned:,}" if earned > 0 else "",
+            "claimed": str(claimed) if claimed else "",
+            "streak": f"+{streak:,}" if streak else "",
+        }
+        for column, value in values.items():
+            table.set(login, column, value)
+        table.item(login, tags=("changed",) if changed else ())
 
 
 class TrayIcon:
