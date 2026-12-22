@@ -1507,6 +1507,23 @@ class Twitch:
             with suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(self.gui.wait_until_closed(), timeout=delay)
 
+    async def fetch_image(self, url: str) -> bytes | None:
+        """
+        Downloads an image, using a single attempt only. Returns None if it doesn't exist.
+
+        Unlike 'request', this doesn't report connection problems to the user,
+        because images are optional and many of them are downloaded at once.
+        """
+        session = await self.get_session()
+        kwargs: JsonType = {}
+        if self.settings.proxy:
+            kwargs["proxy"] = self.settings.proxy
+        async with session.get(url, **kwargs) as response:
+            if response.status == 404:
+                return None
+            response.raise_for_status()
+            return await response.read()
+
     @overload
     async def gql_request(self, ops: GQLOperation) -> JsonType:
         ...
