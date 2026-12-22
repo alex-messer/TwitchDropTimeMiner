@@ -3388,7 +3388,13 @@ if __name__ == "__main__":
         )
         mock.change_state = lambda state: mock.gui.print(f"State change: {state.value}")
         mock.state_change = lambda state: partial(mock.change_state, state)
-        mock.request = aiohttp.request
+
+        async def fetch_image(url: str) -> bytes:
+            async with aiohttp.request("GET", url) as response:
+                response.raise_for_status()
+                return await response.read()
+
+        mock.fetch_image = fetch_image
         # _.set_language("Русский")
         gui = GUIManager(mock)  # type: ignore
         mock.gui = gui
