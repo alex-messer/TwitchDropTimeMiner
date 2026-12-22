@@ -5,6 +5,7 @@ attach_headless_stdout(), and the headless startup wiring in main.py.
 from __future__ import annotations
 
 import io
+import os
 import sys
 import asyncio
 import logging
@@ -389,3 +390,19 @@ def test_main_headless_version_exits_cleanly():
     assert result.returncode == 0
     # argparse's version action prints to stderr on this Python build
     assert (result.stdout + result.stderr).strip().startswith("v")
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="X11/Wayland specific")
+def test_main_headless_starts_without_a_display():
+    # the xorg tray backend connects to the display as soon as pystray is imported
+    env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY")}
+    env["PYSTRAY_BACKEND"] = "xorg"
+    result = subprocess.run(
+        [sys.executable, "main.py", "--headless", "--version"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stderr
