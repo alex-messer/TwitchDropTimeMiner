@@ -21,6 +21,7 @@ from web_server import CommandError, WebServer
 from utils import find_access_token, json_save, webopen
 from constants import (
     CALL,
+    HAS_OWN_DATA_DIR,
     OUTPUT_FORMATTER,
     SNAPSHOT_PATH,
     WEB_PATH,
@@ -301,6 +302,8 @@ class WebUI:
         self.store.set("texts", _.translation)
         self.store.set("languages", list(_.languages))
         self.store.set("can_minimize", TrayIcon.SUPPORTED)
+        # the autostart entry is shared, and starts the application without its own folder
+        self.store.set("can_autostart", not HAS_OWN_DATA_DIR)
         self.store.set("games", [])
         self.store.set("notification_test", "")
         self.clear_drop()

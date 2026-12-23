@@ -643,7 +643,12 @@ class Translator:
         # if we're in dev, update the template English.json file
         if not IS_PACKAGED:
             default_langpath = LANG_PATH.joinpath(f"{DEFAULT_LANG}.json")
-            json_save(default_langpath, default_translation)
+            try:
+                json_save(default_langpath, default_translation)
+            except OSError:
+                # it's only a template for translators, and can't be written if the folder
+                # is read-only, or if several accounts start at the same time
+                pass
         self._translation["language_name"] = DEFAULT_LANG
         # load available translation names
         for filepath in LANG_PATH.glob("*.json"):

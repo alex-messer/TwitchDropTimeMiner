@@ -264,3 +264,13 @@ def test_settings_file_of_older_versions(tmp_path):
     assert loaded["notifications"] == {**DEFAULTS, "webhook_events": ["claimed_drop"]}
     json_save(path, loaded)
     assert json_load(path, default_settings) == loaded
+
+
+def test_messages_name_the_account(with_webhook, monkeypatch):
+    monkeypatch.setattr(notifications, "ACCOUNT_NAME", "alt")
+
+    async def scenario(url):
+        await notify(make_settings(webhook_url=url, **WEBHOOK), Event.CLAIMED_DROP, "text")
+
+    [body] = with_webhook(scenario)
+    assert body["content"].startswith("alt: ")

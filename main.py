@@ -37,7 +37,8 @@ if __name__ == "__main__":
     from utils import lock_file
     from dialogs import show_error
     from constants import (
-        LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH, WEB_PATH
+        LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH, WEB_PATH,
+        DATA_DIR,
     )
 
     if TYPE_CHECKING:
@@ -231,6 +232,7 @@ if __name__ == "__main__":
         client.gui.close_window()
         sys.exit(exit_status)
 
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     # use lock_file to check if we're not already running
     success, file = lock_file(LOCK_PATH)
     try:

@@ -310,3 +310,16 @@ def test_test_notification_shows_its_result(run, monkeypatch, sent, text):
         assert ui.store.full()["notification_test"] == webui._("gui", "notifications", text)
 
     run(scenario)
+
+
+def test_autostart_is_not_offered_for_a_separate_data_folder(run, monkeypatch):
+    # there's a single autostart entry, and it starts the application without this folder
+    async def default(twitch, ui):
+        assert ui.store.full()["can_autostart"] is True
+
+    async def separate(twitch, ui):
+        assert ui.store.full()["can_autostart"] is False
+
+    run(default)
+    monkeypatch.setattr(webui, "HAS_OWN_DATA_DIR", True)
+    run(separate)

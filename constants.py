@@ -100,15 +100,20 @@ SCRIPTS_PATH = Path(VENV_PATH, SYS_SCRIPTS)
 LANG_PATH = _resource_path("lang")
 # The built files of the web interface
 WEB_PATH = _resource_path("frontend/build")
+# The files of the user. A separate folder allows for running several accounts at once,
+# see docs/multiple-accounts.md
+HAS_OWN_DATA_DIR = bool(os.environ.get("TDM_DATA_DIR"))
+DATA_DIR = Path(os.environ["TDM_DATA_DIR"]).resolve() if HAS_OWN_DATA_DIR else WORKING_DIR
+ACCOUNT_NAME = os.environ.get("TDM_ACCOUNT", "")
 # Other Paths
-LOG_PATH = Path(WORKING_DIR, "log.txt")
-DUMP_PATH = Path(WORKING_DIR, "dump.dat")
-LOCK_PATH = Path(WORKING_DIR, "lock.file")
-CACHE_PATH = Path(WORKING_DIR, "cache")
+LOG_PATH = Path(DATA_DIR, "log.txt")
+DUMP_PATH = Path(DATA_DIR, "dump.dat")
+LOCK_PATH = Path(DATA_DIR, "lock.file")
+CACHE_PATH = Path(DATA_DIR, "cache")
 CACHE_DB = Path(CACHE_PATH, "mapping.json")
-COOKIES_PATH = Path(WORKING_DIR, "cookies.jar")
-SETTINGS_PATH = Path(WORKING_DIR, "settings.json")
-SNAPSHOT_PATH = Path(WORKING_DIR, "state.json")
+COOKIES_PATH = Path(DATA_DIR, "cookies.jar")
+SETTINGS_PATH = Path(DATA_DIR, "settings.json")
+SNAPSHOT_PATH = Path(DATA_DIR, "state.json")
 # Typing
 JsonType = Dict[str, Any]
 URLType = NewType("URLType", str)
@@ -138,6 +143,8 @@ RESTART_WINDOW = timedelta(minutes=10)
 RESTART_DELAY = 10  # seconds, doubled with every restart within the window
 # Strings
 WINDOW_TITLE = f"Twitch Drops Miner v{__version__}"
+if ACCOUNT_NAME:
+    WINDOW_TITLE = f"{ACCOUNT_NAME} - {WINDOW_TITLE}"
 # Logging
 LOGGING_LEVELS = {
     0: logging.ERROR,

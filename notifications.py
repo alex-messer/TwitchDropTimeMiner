@@ -20,6 +20,7 @@ import aiohttp
 from yarl import URL
 
 from translate import _
+from constants import ACCOUNT_NAME
 
 if TYPE_CHECKING:
     from collections import abc
@@ -132,6 +133,8 @@ async def notify(settings: Settings, event: Event, message: str) -> bool:
     """
     config = settings.notifications
     title = _("gui", "notifications", event.value)
+    if ACCOUNT_NAME:
+        title = f"{ACCOUNT_NAME}: {title}"
     sending: list[abc.Awaitable[bool]] = []
     webhook_url = os.environ.get("TDM_WEBHOOK_URL") or config["webhook_url"]
     if webhook_url and _is_selected(event, config["webhook_events"]):

@@ -142,6 +142,7 @@ export interface Values {
   texts: Texts;
   languages: string[];
   can_minimize: boolean;
+  can_autostart: boolean;
   status: string;
   icon: string;
   login: Login;

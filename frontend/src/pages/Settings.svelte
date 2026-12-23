@@ -92,9 +92,13 @@
         <Switch {store} name="autoclaim_points" label="gui.settings.general.autoclaim_points" />
         <Switch {store} name="extend_streaks" label="gui.settings.general.extend_streaks" />
         <Switch {store} name="auto_restart" label="gui.settings.general.auto_restart" />
-        <Switch {store} name="autostart" label="gui.settings.general.autostart" />
+        {#if store.values.can_autostart}
+          <Switch {store} name="autostart" label="gui.settings.general.autostart" />
+        {/if}
         {#if store.values.can_minimize}
-          <Switch {store} name="autostart_tray" label="gui.settings.general.tray" />
+          {#if store.values.can_autostart}
+            <Switch {store} name="autostart_tray" label="gui.settings.general.tray" />
+          {/if}
           <Switch
             {store}
             name="tray_notifications"
