@@ -266,7 +266,12 @@ def json_load(path: Path, defaults: _JSON_T, *, merge: bool = True) -> _JSON_T:
 
 def json_save(path: Path, contents: Mapping[Any, Any], *, sort: bool = False) -> None:
     new_path: Path = path.with_name(f"{path.name}.new")
-    with new_path.open('w', encoding="utf8") as file:
+    # only the user can read the file, since the settings contain passwords
+    # NOTE: the permissions are only used for new files, so there can't be one left from a crash
+    new_path.unlink(missing_ok=True)
+    with open(
+        new_path, 'w', encoding="utf8", opener=lambda name, flags: os.open(name, flags, 0o600)
+    ) as file:
         json.dump(contents, file, default=_serialize, sort_keys=sort, indent=4)
     new_path.replace(path)
 
