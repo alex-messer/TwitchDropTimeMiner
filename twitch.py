@@ -1225,7 +1225,7 @@ class Twitch:
                     elif channel._stream is not None:
                         channel._stream._stream_url = None
                     spade_ok = await _watch(
-                        "Spade", channel._send_watch_spade(), channel.name
+                        "Spade", channel.send_watch(), channel.name
                     )
                     if spade_ok:
                         spade_count += 1
