@@ -162,6 +162,11 @@ class _AuthState:
                     # }
                     response_json: JsonType = await response.json()
                     device_code: str = response_json["device_code"]
+                    if response.status != 200:
+                        raise LoginException(
+                            f"Twitch rejected the login: {response_json.get('message')} "
+                            f"(HTTP {response.status})"
+                        )
                     user_code: str = response_json["user_code"]
                     interval: int = response_json["interval"]
                     verification_uri: URL = URL(response_json["verification_uri"])
@@ -454,7 +459,7 @@ class Twitch:
         # Do not modify the default, safe values.
         self._qgl_limiter = RateLimiter(capacity=5, window=1)
         # Client type, session and auth
-        self._client_type: ClientInfo = ClientType.ANDROID_APP
+        self._client_type: ClientInfo = ClientType.SMARTBOX
         self._session: aiohttp.ClientSession | None = None
         self._auth_state: _AuthState = _AuthState(self)
         # Set once the user requests the application to close
