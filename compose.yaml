@@ -1,0 +1,22 @@
+# See docs/docker.md for the login, which is needed before the first start
+services:
+  main:
+    build: .
+    image: twitch-drops-miner
+    # a missing login can't be solved by trying it again and again
+    restart: on-failure:5
+    environment:
+      TDM_ACCOUNT: main
+      # optional, instead of storing them in settings.json
+      TDM_WEBHOOK_URL: ${TDM_WEBHOOK_URL:-}
+      TDM_SMTP_PASSWORD: ${TDM_SMTP_PASSWORD:-}
+    volumes:
+      - ./accounts/main:/data
+
+  # Another account: remove the "#", and give it a folder with a login of its own
+  # alt:
+  #   extends: main
+  #   environment:
+  #     TDM_ACCOUNT: alt
+  #   volumes:
+  #     - ./accounts/alt:/data

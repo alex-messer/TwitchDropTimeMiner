@@ -1,0 +1,5 @@
+# only what the image needs, so that no login can end up in it
+*
+!requirements.txt
+!*.py
+!lang/*.json
