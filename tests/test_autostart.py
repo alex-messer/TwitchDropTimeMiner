@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import os
+import shlex
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -21,5 +24,26 @@ def test_autostart_file_is_created_and_removed(tmp_path, monkeypatch):
     assert autostart.is_enabled()
     content = (tmp_path / ".config/autostart/TwitchDropsMiner.desktop").read_text()
     assert "-vv --tray" in content
+    # the entry has to start a Python that exists
+    shell, _, command = shlex.split(content.partition("Exec=")[2])
+    python, main_path, *flags = shlex.split(command)
+    assert shell == "sh"
+    assert os.access(python, os.X_OK)
+    assert Path(main_path).name == "main.py" and Path(main_path).is_file()
+    assert flags == ["-vv", "--tray"]
     autostart.set_enabled(False)
     assert not autostart.is_enabled()
+
+
+@pytest.mark.parametrize("files, expected", [
+    (["python.exe", "pythonw.exe"], "pythonw.exe"),
+    (["python.exe"], "python.exe"),
+])
+def test_windows_starts_without_a_console_if_possible(tmp_path, monkeypatch, files, expected):
+    for name in files:
+        tmp_path.joinpath(name).touch()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python.exe"))
+    settings = SimpleNamespace(logging_level=LOGGING_LEVELS[0], autostart_tray=False)
+    command = Autostart(settings)._get_autostart_path()
+    assert command.startswith(f'"{tmp_path / expected}" ')

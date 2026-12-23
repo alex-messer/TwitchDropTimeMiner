@@ -9,7 +9,7 @@ from pathlib import Path
 from textwrap import dedent
 from typing import TYPE_CHECKING
 
-from constants import SELF_PATH, IS_PACKAGED, SCRIPTS_PATH, LOGGING_LEVELS
+from constants import SELF_PATH, IS_PACKAGED, LOGGING_LEVELS
 
 if sys.platform == "win32":
     from registry import RegistryKey, ValueType, ValueNotFound
@@ -29,6 +29,17 @@ class Autostart:
         # NOTE: we need double quotes in case the path contains spaces
         return f'"{SELF_PATH.resolve()!s}"'
 
+    @staticmethod
+    def _get_python_path() -> Path:
+        # NOTE: this isn't resolved, because it would lead out of a virtual environment
+        python_path = Path(sys.executable)
+        if sys.platform == "win32":
+            # this one doesn't open a console window
+            windowed_path = python_path.with_name("pythonw.exe")
+            if windowed_path.exists():
+                return windowed_path
+        return python_path
+
     def _get_autostart_path(self) -> str:
         flags: list[str] = []
         # if applicable, include the current logging level as well
@@ -40,8 +51,7 @@ class Autostart:
         if self._settings.autostart_tray:
             flags.append("--tray")
         if not IS_PACKAGED:
-            # non-packaged autostart has to be done through the venv path pythonw
-            return f"\"{SCRIPTS_PATH / 'pythonw'!s}\" {self._get_self_path()} {' '.join(flags)}"
+            return f"\"{self._get_python_path()!s}\" {self._get_self_path()} {' '.join(flags)}"
         return f"{self._get_self_path()} {' '.join(flags)}"
 
     def _get_linux_autostart_filepath(self) -> Path:
