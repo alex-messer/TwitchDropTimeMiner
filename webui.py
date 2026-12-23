@@ -115,6 +115,10 @@ class _Websockets:
             entry["topics"] = topics
         self._store.put("websockets", dict(entry))
 
+    def translate(self) -> None:
+        for idx, entry in self._entries.items():
+            self.update(idx, _.renew(entry["status"]))
+
     def remove(self, idx: int) -> None:
         self._entries.pop(idx, None)
         self._store.remove("websockets", str(idx))
@@ -132,6 +136,9 @@ class _Login:
     def _change(self, **changes: Any) -> None:
         self._state = {**self._state, **changes}
         self._ui.store.set("login", self._state)
+
+    def translate(self) -> None:
+        self._change(status=_.renew(self._state["status"]))
 
     def update(self, status: str, user_id: int | None) -> None:
         self._change(status=status, user_id=user_id, url=None)
@@ -534,7 +541,7 @@ class WebUI:
         elif key == "autostart" and isinstance(value, bool):
             self._autostart.set_enabled(value)
         elif key == "language" and value in _.languages:
-            settings.language = value
+            self._set_language(str(value))
         elif key == "priority_mode" and value in (mode.name.lower() for mode in PriorityMode):
             settings.priority_mode = PriorityMode[str(value).upper()]
         elif key == "proxy" and isinstance(value, str):
@@ -552,6 +559,17 @@ class WebUI:
         else:
             raise CommandError(f"Invalid setting: {key}")
         self._update_settings()
+
+    def _set_language(self, language: str) -> None:
+        _.set_language(language)
+        self.twitch.settings.language = language
+        self.store.set("texts", _.translation)
+        # these are shown already, and don't have to change again anytime soon
+        for section in ("status", "followers_status", "notification_test"):
+            self.store.set(section, _.renew(self.store.get(section)))
+        self.websockets.translate()
+        self.login.translate()
+        self.tray.update_menu()
 
     def _parse_notifications(self, value: object) -> NotificationSettings:
         try:

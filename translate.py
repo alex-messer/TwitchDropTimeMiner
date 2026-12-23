@@ -256,7 +256,6 @@ class GUIWeb(TypedDict):
     add: str
     save: str
     language: str
-    restart_required: str
     invalid_proxy: str
 
 
@@ -550,11 +549,23 @@ default_translation: Translation = {
             "add": "Add",
             "save": "Save",
             "language": "Language",
-            "restart_required": "Takes effect after a restart",
             "invalid_proxy": "The proxy address needs a host and a port.",
         },
     },
 }
+
+
+class Text(str):
+    """A text of the translation, which can be translated again after the language was changed."""
+
+    path: tuple[str, ...]
+    values: dict[str, object]
+
+    def format(self, **values: object) -> Text:
+        text = Text(super().format(**values))
+        text.path = self.path
+        text.values = values
+        return text
 
 
 class Translator:
@@ -609,7 +620,7 @@ class Translator:
                 raise ValueError("Translations cannot define 'language_name'")
         self._translation["language_name"] = language
 
-    def __call__(self, *path: str) -> str:
+    def __call__(self, *path: str) -> Text:
         if not path:
             raise ValueError("Language path expected")
         v: Any = self._translation
@@ -621,7 +632,17 @@ class Translator:
             raise MinerException(
                 f"{self.current} translation is missing the '{' -> '.join(path)}' translation key"
             )
-        return v
+        text = Text(v)
+        text.path = path
+        text.values = {}
+        return text
+
+    def renew(self, text: str) -> str:
+        """Returns the text in the current language. Other texts stay as they are."""
+        if not isinstance(text, Text):
+            return text
+        renewed = self(*text.path)
+        return renewed.format(**text.values) if text.values else renewed
 
 
 _ = Translator()

@@ -248,6 +248,9 @@ class Store:
         self._pending.clear()
         return updates
 
+    def get(self, section: str) -> Any:
+        return self._values[section]
+
     def items(self, section: Collection) -> list[Item]:
         return list(self._items[section].values())
 

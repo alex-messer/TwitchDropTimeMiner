@@ -13,6 +13,7 @@ import pytest
 import webui
 from constants import CALL, State
 from settings import default_settings
+from translate import _
 from web_server import CommandError
 from tools.demo import DemoTwitch, fill, make_settings, use_folder
 
@@ -39,6 +40,7 @@ def run(tmp_path, monkeypatch):
                 twitch.gui.stop()
                 await twitch.gui._server.stop()
                 twitch.gui.close_window()
+                _.set_language("English")
 
         asyncio.run(asyncio.wait_for(main(), 20))
 
@@ -182,6 +184,56 @@ def test_settings(run):
             change("proxy", "nothing")
         assert twitch.settings.proxy.password == "secret"
         assert change("proxy", "") == ""
+
+    run(scenario)
+
+
+def test_language_changes_right_away(run):
+    async def scenario(twitch, ui):
+        ui.status.update(_("status", "watching").format(channel="{someone}"))
+        ui.websockets.update(0, _("gui", "websocket", "connected"), 3)
+        ui.login.update(_("gui", "login", "logged_in"), 5)
+        ui._followers._view.set_status(_("gui", "followers", "no_live"))
+        ui.store.set("notification_test", _("gui", "notifications", "sent"))
+        ui.tray.icon = MagicMock(name="icon")
+        english = ui.store.full()
+        ui.store.take_updates()
+
+        ui.run_command("set_setting", {"key": "language", "value": "Deutsch"})
+        german = ui.store.full()
+        assert german["texts"]["gui"]["tabs"]["settings"] == "Einstellungen"
+        assert german["status"] == _("status", "watching").format(channel="{someone}")
+        assert german["status"] != english["status"]
+        assert german["websockets"][0]["status"] == _("gui", "websocket", "connected")
+        assert german["websockets"][0]["topics"] == 3
+        assert german["login"]["status"] == _("gui", "login", "logged_in")
+        assert german["login"]["user_id"] == 5
+        assert german["followers_status"] == _("gui", "followers", "no_live")
+        assert german["notification_test"] == _("gui", "notifications", "sent")
+        # an open interface gets all of it without asking
+        assert {update["section"] for update in ui.store.take_updates()} >= {
+            "settings", "texts", "status", "websockets", "login", "followers_status",
+        }
+        assert ui.tray.icon.update_menu.called
+
+        # what changes afterwards doesn't bring back the previous language
+        ui.websockets.update(0, topics=4)
+        ui.login.set_can_logout(True)
+        assert ui.store.full()["websockets"][0]["status"] == german["websockets"][0]["status"]
+        assert ui.store.full()["login"]["status"] == german["login"]["status"]
+
+        ui.run_command("set_setting", {"key": "language", "value": "English"})
+        for section in ("texts", "status", "followers_status", "notification_test"):
+            assert ui.store.full()[section] == english[section]
+
+    run(scenario)
+
+
+def test_changing_the_language_keeps_other_messages(run):
+    async def scenario(twitch, ui):
+        ui.status.update("something from Twitch")
+        ui.run_command("set_setting", {"key": "language", "value": "Deutsch"})
+        assert ui.store.full()["status"] == "something from Twitch"
 
     run(scenario)
 

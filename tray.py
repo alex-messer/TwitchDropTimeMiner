@@ -101,9 +101,11 @@ class TrayIcon:
             return lambda: loop.call_soon_threadsafe(func)
 
         menu = pystray.Menu(
-            pystray.MenuItem(_("gui", "tray", "show"), bridge(self._on_show), default=True),
+            pystray.MenuItem(
+                lambda item: _("gui", "tray", "show"), bridge(self._on_show), default=True
+            ),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(_("gui", "tray", "quit"), bridge(self._on_quit)),
+            pystray.MenuItem(lambda item: _("gui", "tray", "quit"), bridge(self._on_quit)),
         )
         self.icon = pystray.Icon(
             "twitch_miner", self._icon_images[self._icon_state], self._title, menu
@@ -136,6 +138,10 @@ class TrayIcon:
         self._title = self.get_title(drop)
         if self.icon is not None:
             self.icon.title = self._title
+
+    def update_menu(self) -> None:
+        if self.icon is not None:
+            self.icon.update_menu()
 
     def change_icon(self, state: str):
         if state not in self._icon_images:

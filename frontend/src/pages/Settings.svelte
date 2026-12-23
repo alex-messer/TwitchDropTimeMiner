@@ -69,10 +69,7 @@
           </select>
         </label>
         <label class="row">
-          <span>
-            {store.text('gui.web.language')}
-            <span class="muted small hint">{store.text('gui.web.restart_required')}</span>
-          </span>
+          <span>{store.text('gui.web.language')}</span>
           <select
             class="field"
             value={settings.language}
@@ -187,14 +184,6 @@
 
   form .field {
     flex: 1;
-  }
-
-  .small {
-    font-size: var(--font-size-5);
-  }
-
-  .hint {
-    display: block;
   }
 
   .warning {

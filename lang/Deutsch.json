@@ -216,7 +216,6 @@
             "add": "Hinzufügen",
             "save": "Speichern",
             "language": "Sprache",
-            "restart_required": "Wirkt erst nach einem Neustart",
             "invalid_proxy": "Die Proxy-Adresse braucht einen Host und einen Port."
         }
     }

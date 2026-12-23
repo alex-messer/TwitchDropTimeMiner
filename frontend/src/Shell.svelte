@@ -17,11 +17,11 @@
   let page: PageName = $state('overview');
   let main: HTMLElement | undefined = $state();
 
-  // a changed language is only used after a restart, just like the translation itself
-  // svelte-ignore state_referenced_locally
-  const language = store.settings.language;
-  document.documentElement.lang = languageCode(language);
-  document.documentElement.dir = isRightToLeft(language) ? 'rtl' : 'ltr';
+  $effect.pre(() => {
+    const { language } = store.settings;
+    document.documentElement.lang = languageCode(language);
+    document.documentElement.dir = isRightToLeft(language) ? 'rtl' : 'ltr';
+  });
 
   const COMPONENTS = {
     overview: Overview,
