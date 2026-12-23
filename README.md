@@ -20,9 +20,13 @@ This application mines timed Twitch drops without playing any stream. It picks a
 | Channel points | Not intended | Claims the bonus points of the followed channels that are live |
 | Watch streaks | Not a goal, it's about the drops only | Extends the streaks of the followed channels that are live |
 | Followed channels | No page for them | Own page with the live channels and their channel points |
+| After a crash | Stays stopped | Restarts on its own, if you turn it on |
+| Notifications | Tray only | Also to Discord, Slack or by email, for claimed drops and crashes |
+| Docker | Not intended | [Image and instructions](docs/docker.md) |
+| Several accounts | Not intended | [One process for each of them](docs/multiple-accounts.md) |
 | Interface | Desktop interface made with Tk | Web interface in its own window, with a dark and a light mode |
 
-Claiming points and extending streaks are both enabled by default. You can turn them off in the settings.
+Claiming points and extending streaks are both enabled by default. You can turn them off in the settings. The restart after a crash and the notifications are off by default. Gmail and some others need an app password to send emails.
 
 ## Features
 
@@ -77,12 +81,12 @@ The interface can only be opened from your own computer, with an address that wo
 
 ## Files
 
-The application stores its files in the folder it's started from:
+The application stores its files in its own folder, or in the one that the environment variable `TDM_DATA_DIR` names:
 
 | File | Content |
 | --- | --- |
 | `cookies.jar` | Your login, keep it secret |
-| `settings.json` | Your settings |
+| `settings.json` | Your settings, including the webhook address and the mail password. Keep it secret if you use them |
 | `state.json` | The campaigns of the last run, without any login information |
 | `cache` | Pictures |
 

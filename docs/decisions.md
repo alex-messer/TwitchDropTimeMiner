@@ -20,4 +20,9 @@ Each of them can be changed, but the reason should still be valid afterwards.
 | The server puts the theme into the page | The window would flash in the wrong colors until the settings have arrived. |
 | The log takes nothing below the level `CALL` | Debug messages contain request headers, and with them the access token. |
 | Errors before or without the window use a dialog of the system (`dialogs.py`) | Tkinter would only be bundled for them. Without GTK, Linux only has the message on the console. |
+| A crash restarts the miner, and not the process | The window stays open, and shows what happened. It's the same way the miner starts again after a logout. |
+| A restart waits 10 seconds, and twice as long every time | Five attempts would be over within seconds otherwise, while most problems of a server take longer. |
+| Problems with the login don't restart the miner | Only the user can solve them. |
+| The webhook address is masked like a password | Everyone who knows it can post there. |
+| A folder for every account, by way of `TDM_DATA_DIR` | One process per account needs no changes to the miner. Docker uses the same variable for its volume. |
 | `--new-ui` is still accepted | It's a part of existing shortcuts and autostart entries. |
