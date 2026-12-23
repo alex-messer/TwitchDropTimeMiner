@@ -11,9 +11,10 @@ import pytest
 
 import twitch as twitch_module
 from channel import Channel
-from constants import State
-from exceptions import ExitRequest, LoginException, MinerException
+from constants import ClientType, State
+from exceptions import ExitRequest, MinerException
 from twitch import Twitch
+from utils import find_access_token
 
 
 SPADE_URL = "https://spade.example.test/track"
@@ -65,14 +66,29 @@ async def wait_for(condition):
     await asyncio.wait_for(poll(), 2)
 
 
-def test_rejected_login_reports_the_reason(run):
+def test_login_page_belongs_to_a_client_that_gets_campaigns(run):
     async def scenario(client):
-        client._auth_state.device_id = "device"
-        answer(client, (400, {"status": 400, "message": "invalid client"}))
-        with pytest.raises(LoginException, match="invalid client"):
-            await client._auth_state._oauth_login()
+        client.gui.login.ask_access_token = AsyncMock(return_value="token")
+        assert await client._auth_state._oauth_login() == "token"
+        page_url = client.gui.login.ask_access_token.await_args.args[0]
+        assert page_url.host == "id.twitch.tv"
+        assert page_url.query["client_id"] == ClientType.ANDROID_APP.CLIENT_ID
+        assert page_url.query["redirect_uri"] == "https://www.twitch.tv/"
+        assert page_url.query["response_type"] == "token"
 
     run(scenario)
+
+
+@pytest.mark.parametrize("address, access_token", [
+    ("https://www.twitch.tv/#access_token=abc123&scope=user%3Aread&token_type=bearer", "abc123"),
+    ("  https://www.twitch.tv/#scope=&access_token=abc123\n", "abc123"),
+    ("https://www.twitch.tv/?error=access_denied", None),
+    ("https://www.twitch.tv.evil.test/#access_token=abc123", None),
+    ("abc123", None),
+    ("", None),
+])
+def test_access_token_is_found_in_the_address(address, access_token):
+    assert find_access_token(address) == access_token
 
 
 @pytest.mark.parametrize("link", [

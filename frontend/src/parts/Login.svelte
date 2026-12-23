@@ -5,20 +5,40 @@
 
   const { store }: { store: Store } = $props();
   const login = $derived(store.values.login);
+  let address = $state('');
+
+  async function submit(event: SubmitEvent): Promise<void> {
+    event.preventDefault();
+    await connection.send({ name: 'login', address });
+    // it gives access to the account, so it doesn't stay on the screen
+    address = '';
+  }
 </script>
 
 <section class="card">
   <h1>{login.status}</h1>
-  <p>{store.text('gui.web.enter_code')}</p>
-  <p class="code" dir="ltr">{login.code}</p>
+  <p>{store.text('gui.web.login_steps')}</p>
   <button
     type="button"
     class="button primary"
     onclick={() => login.url !== null && connection.send({ name: 'open_url', url: login.url })}
   >
-    {store.text('gui.web.open_activation')}
+    {store.text('gui.web.open_login')}
     <Icon name="external" />
   </button>
+  <form class="toolbar" onsubmit={submit}>
+    <input
+      class="field"
+      type="password"
+      dir="ltr"
+      aria-label={store.text('gui.web.login_address')}
+      placeholder={store.text('gui.web.login_address')}
+      autocomplete="off"
+      required
+      bind:value={address}
+    />
+    <button class="button">{store.text('gui.login.button')}</button>
+  </form>
 </section>
 
 <style>
@@ -32,10 +52,11 @@
     text-align: center;
   }
 
-  .code {
-    font-size: var(--font-size-1);
-    font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.16em;
-    user-select: all;
+  p {
+    max-width: 60ch;
+  }
+
+  input {
+    width: 28ch;
   }
 </style>

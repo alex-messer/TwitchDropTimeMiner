@@ -34,7 +34,7 @@ from cache import ImageCache
 from tray import TrayIcon
 from followers import FollowerTracker
 from autostart import Autostart
-from utils import resource_path, webopen, Game, _T
+from utils import find_access_token, resource_path, webopen, Game, _T
 from constants import (
     MAX_INT,
     WINDOW_TITLE,
@@ -583,6 +583,10 @@ class LoginForm:
         # self._pass_entry.grid(column=0, row=2, columnspan=2)
         self._token_entry = PlaceholderEntry(frame, placeholder=_("gui", "login", "twofa_code"))
         # self._token_entry.grid(column=0, row=3, columnspan=2)
+        # shown only while the user logs in
+        self._address_entry = PlaceholderEntry(
+            frame, placeholder=_("gui", "web", "login_address"), show='•'
+        )
 
         self._confirm = asyncio.Event()
         self._button = ttk.Button(
@@ -635,15 +639,25 @@ class LoginForm:
                 continue
             return login_data
 
-    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
+    async def ask_access_token(self, page_url: URL) -> str:
         self.update(_("gui", "login", "required"), None)
         # ensure the window isn't hidden into tray when this runs
         self._manager.grab_attention(sound=False)
         self._manager.print(_("gui", "login", "request"))
         await self.wait_for_login_press()
-        self._manager.print(f"Enter this code on the Twitch's device activation page: {user_code}")
-        await asyncio.sleep(4)
+        self._manager.print(_("gui", "web", "login_steps"))
         webopen(page_url)
+        self._address_entry.grid(column=0, row=1, columnspan=2)
+        try:
+            while True:
+                await self.wait_for_login_press()
+                access_token = find_access_token(self._address_entry.get())
+                if access_token is not None:
+                    return access_token
+                self._manager.print(_("gui", "web", "invalid_login"))
+        finally:
+            self._address_entry.clear()
+            self._address_entry.grid_remove()
 
     def set_can_logout(self, can_logout: bool) -> None:
         self._manager.help.set_can_logout(can_logout)

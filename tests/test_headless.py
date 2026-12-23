@@ -19,6 +19,7 @@ import pytest
 import headless
 from headless import status_logger, HeadlessGUIManager, attach_headless_stdout
 from constants import OUTPUT_FORMATTER
+from exceptions import LoginException
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -78,18 +79,22 @@ def test_websocket_update_without_status_or_topics_logs_nothing(caplog):
     assert caplog.records == []
 
 
-def test_login_form_logs_device_code_and_status(caplog):
+def test_login_form_logs_the_status(caplog):
     form = headless._HeadlessLoginForm()
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         form.set_can_logout(True)
         form.update("Angemeldet", 123)
         form.update("Anmelden...", None)
-        asyncio.run(form.ask_enter_code("https://example.test/device", "ABCD"))
     assert messages(caplog) == [
         "Login: Angemeldet (user_id=123)",
         "Login: Anmelden...",
-        "Please authorize this device at https://example.test/device using code: ABCD",
     ]
+
+
+def test_login_without_a_window_tells_what_to_do():
+    form = headless._HeadlessLoginForm()
+    with pytest.raises(LoginException, match="cookies.jar"):
+        asyncio.run(form.ask_access_token("https://example.test/login"))
 
 
 def test_channel_list_logs_watching_only(caplog):

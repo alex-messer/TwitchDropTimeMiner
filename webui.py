@@ -16,7 +16,7 @@ from autostart import Autostart
 from followers import FollowerTracker
 from window_process import WindowProcess
 from web_server import CommandError, WebServer
-from utils import json_save, webopen
+from utils import find_access_token, json_save, webopen
 from constants import (
     CALL,
     OUTPUT_FORMATTER,
@@ -129,8 +129,9 @@ class _Login:
     def __init__(self, ui: WebUI) -> None:
         self._ui = ui
         self._state: JsonType = {
-            "status": "", "user_id": None, "can_logout": False, "code": None, "url": None
+            "status": "", "user_id": None, "can_logout": False, "url": None
         }
+        self._access_token: asyncio.Future[str] | None = None
         self.update(_("gui", "login", "logged_out"), None)
 
     def _change(self, **changes: Any) -> None:
@@ -138,13 +139,25 @@ class _Login:
         self._ui.store.set("login", self._state)
 
     def update(self, status: str, user_id: int | None) -> None:
-        self._change(status=status, user_id=user_id, code=None, url=None)
+        self._change(status=status, user_id=user_id, url=None)
 
-    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
-        self._change(
-            status=_("gui", "login", "required"), user_id=None, code=user_code, url=str(page_url)
-        )
+    async def ask_access_token(self, page_url: URL) -> str:
+        self._access_token = asyncio.get_running_loop().create_future()
+        self._change(status=_("gui", "login", "required"), user_id=None, url=str(page_url))
         self._ui.grab_attention(sound=False)
+        try:
+            return await self._ui.twitch.coro_unless_closed(self._access_token)
+        finally:
+            self._access_token = None
+            self._change(url=None)
+
+    def submit(self, *, address: str) -> None:
+        if self._access_token is None or self._access_token.done():
+            raise CommandError("There's no login in progress")
+        access_token = find_access_token(address) if isinstance(address, str) else None
+        if access_token is None:
+            raise CommandError(_("gui", "web", "invalid_login"))
+        self._access_token.set_result(access_token)
 
     def set_can_logout(self, can_logout: bool) -> None:
         self._change(can_logout=can_logout)
@@ -450,6 +463,7 @@ class WebUI:
             "set_setting": self._set_setting,
             "open_url": self._open_url,
             "minimize": self._request_minimize,
+            "login": self.login.submit,
             "logout": self._logout,
             "quit": self._quit,
         }.get(name)

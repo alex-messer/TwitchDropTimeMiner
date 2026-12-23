@@ -16,7 +16,7 @@ Every several seconds, the application pretends to watch a particular stream by 
 - Automatic channel stream switching, when the one you were currently watching goes offline, as well as when a channel streaming a higher priority game goes online.
 - Login session is saved in a cookies file, so you don't need to login every time.
 - Followers tab, showing your followed channels that are currently live, together with their channel points.
-- Can run without any window, for example on a server, by using `--headless`.
+- Can run without any window, for example on a server, by using `--headless`. Logging in needs a window, so do it once without `--headless`, and copy the `cookies.jar` file to the server.
 - Mining is automatically started as new campaigns appear, and stopped when the last available drops have been mined.
 
 ### Usage:

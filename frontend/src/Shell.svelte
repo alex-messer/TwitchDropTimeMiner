@@ -98,7 +98,7 @@
     </div>
 
     <main bind:this={main}>
-      {#if store.values.login.code !== null}
+      {#if store.values.login.url !== null}
         <Login {store} />
       {/if}
       <Page {store} {open} />

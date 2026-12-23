@@ -4,6 +4,8 @@ from __future__ import annotations
 import logging
 from typing import TextIO, TYPE_CHECKING
 
+from exceptions import LoginException
+
 if TYPE_CHECKING:
     from yarl import URL
 
@@ -57,8 +59,11 @@ class _HeadlessWebsocketStatus:
 
 
 class _HeadlessLoginForm:
-    async def ask_enter_code(self, page_url: URL, user_code: str) -> None:
-        status_logger.info(f"Please authorize this device at {page_url} using code: {user_code}")
+    async def ask_access_token(self, page_url: URL) -> str:
+        raise LoginException(
+            "Logging in needs a window. Log in without --headless first, "
+            "then copy the cookies.jar file to this application."
+        )
 
     def update(self, status: str, user_id: int | None) -> None:
         status_logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))

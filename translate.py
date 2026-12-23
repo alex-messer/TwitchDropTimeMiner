@@ -250,8 +250,10 @@ class GUIWeb(TypedDict):
     no_campaigns: str
     no_channels: str
     search: str
-    enter_code: str
-    open_activation: str
+    login_steps: str
+    login_address: str
+    open_login: str
+    invalid_login: str
     automatic: str
     link_account: str
     minutes: str
@@ -550,8 +552,17 @@ default_translation: Translation = {
             "no_campaigns": "No campaigns match the filters.",
             "no_channels": "There are no channels yet.",
             "search": "Search campaigns and games",
-            "enter_code": "Enter this code on the Twitch activation page:",
-            "open_activation": "Open the activation page",
+            "login_steps": (
+                "Log in on the Twitch page that opens in your browser. After that, copy the whole "
+                "address of the page you end up on, and paste it here. "
+                "It gives access to your account, so don't show it to anyone."
+            ),
+            "login_address": "Address after the login",
+            "open_login": "Open the login page",
+            "invalid_login": (
+                "This isn't the address after the login. It starts with "
+                "https://www.twitch.tv/#access_token="
+            ),
             "automatic": "Choose automatically",
             "link_account": "Link account",
             "minutes": "{current} of {total} minutes",

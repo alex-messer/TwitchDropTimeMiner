@@ -88,7 +88,7 @@ export interface Login {
   status: string;
   user_id: number | null;
   can_logout: boolean;
-  code: string | null;
+  /** The login page, while the user has to log in. */
   url: string | null;
 }
 
@@ -160,4 +160,5 @@ export type Command =
   | { name: 'switch_channel'; id: string | null }
   | { name: 'reload' | 'refresh_followers' | 'minimize' | 'logout' | 'quit' }
   | { name: 'open_url'; url: string }
+  | { name: 'login'; address: string }
   | { name: 'set_setting'; key: keyof Settings; value: Settings[keyof Settings] };

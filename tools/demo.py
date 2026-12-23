@@ -181,6 +181,9 @@ class DemoTwitch:
         if self._selected_channel_id in self.channels:
             self.gui.channels.set_watching(self.channels[self._selected_channel_id])
 
+    async def coro_unless_closed(self, coro: Any) -> Any:
+        return await coro
+
     def request_close(self) -> None:
         self.close_requested.set()
 
@@ -206,8 +209,9 @@ async def fill(twitch: DemoTwitch, state: str, campaigns: int, channels: int) ->
     ui.print("The demo has started")
     if state == "login":
         ui.status.update(_("gui", "login", "required"))
-        await ui.login.ask_enter_code(
-            webui.URL("https://www.twitch.tv/activate"), "ABCDWXYZ"
+        # this waits for the user, while the demo has to go on
+        twitch.login = asyncio.create_task(
+            ui.login.ask_access_token(webui.URL("https://www.twitch.tv/login"))
         )
         return
     ui.login.update(_("gui", "login", "logged_in"), 12345678)

@@ -234,13 +234,21 @@ def test_start_in_the_tray(run):
     run(scenario, tray=True)
 
 
-def test_code_for_the_login(run):
+def test_login_with_the_pasted_address(run):
     async def scenario(twitch, ui):
         await fill(twitch, "login", 0, 0)
-        login = ui.store.full()["login"]
-        assert login["code"] == "ABCDWXYZ"
-        ui.login.update("Logged in", 1)
-        assert ui.store.full()["login"]["code"] is None
+        await asyncio.sleep(0)
+        assert ui.store.full()["login"]["url"] == "https://www.twitch.tv/login"
+        for address in ("", 5, "https://www.twitch.tv/", "https://evil.test/#access_token=abc"):
+            with pytest.raises(CommandError):
+                ui.run_command("login", {"address": address})
+        address = "https://www.twitch.tv/#access_token=abc123&scope=&token_type=bearer"
+        ui.run_command("login", {"address": address})
+        assert await twitch.login == "abc123"
+        assert ui.store.full()["login"]["url"] is None
+        assert "abc123" not in json.dumps(ui.store.full())
+        with pytest.raises(CommandError):
+            ui.run_command("login", {"address": address})
 
     run(scenario)
 

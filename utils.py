@@ -59,6 +59,17 @@ def format_traceback(exc: BaseException, **kwargs: Any) -> str:
     return ''.join(traceback.format_exception(type(exc), exc, **kwargs))
 
 
+def find_access_token(address: str) -> str | None:
+    """
+    Finds the access token in the address of the page that Twitch opens after the login:
+    https://www.twitch.tv/#access_token=30 chars [a-z0-9]&scope=...&token_type=bearer
+    """
+    match = re.fullmatch(
+        r"https://www\.twitch\.tv/#(?:\S*&)?access_token=(\w+)(?:&\S*)?", address.strip()
+    )
+    return match and match.group(1)
+
+
 def lock_file(path: Path) -> tuple[bool, io.TextIOWrapper]:
     file = path.open('w', encoding="utf8")
     file.write('ツ')
