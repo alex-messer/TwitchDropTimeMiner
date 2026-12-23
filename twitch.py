@@ -37,6 +37,7 @@ from utils import (
     chunk,
     timestamp,
     create_nonce,
+    limit_time,
     task_wrapper,
     RateLimiter,
     AwaitableValue,
@@ -808,7 +809,7 @@ class Twitch:
             last_sent: float = time()
             try:
                 # NOTE: requests are repeated for as long as the server has problems
-                succeeded: bool = await asyncio.wait_for(channel.send_watch(), WATCH_TIMEOUT)
+                succeeded: bool = await limit_time(channel.send_watch(), WATCH_TIMEOUT)
             except asyncio.TimeoutError:
                 succeeded = False
             except WatchError as exc:
@@ -1066,7 +1067,7 @@ class Twitch:
             follower_channels = current
             async def _watch(signal: str, coro: abc.Awaitable[bool], channel_name: str) -> bool:
                 try:
-                    return await asyncio.wait_for(coro, WATCH_TIMEOUT)
+                    return await limit_time(coro, WATCH_TIMEOUT)
                 except Exception as exc:
                     error = f"{type(exc).__name__}: {exc}"
                     logger.log(CALL, f"{signal} watch failed for {channel_name}: {error}")

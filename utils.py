@@ -108,6 +108,22 @@ def create_nonce(chars: str, length: int) -> str:
     return ''.join(random.choices(chars, k=length))
 
 
+async def limit_time(coro: abc.Awaitable[_T], timeout: float) -> _T:
+    """
+    Same as asyncio.wait_for, which before Python 3.12 ignores being cancelled if the result
+    arrives at the same moment. A loop that's supposed to stop would keep on running then.
+    """
+    task = asyncio.ensure_future(coro)
+    try:
+        done, _pending = await asyncio.wait([task], timeout=timeout)
+    finally:
+        # NOTE: this does nothing if the task is done
+        task.cancel()
+    if not done:
+        raise asyncio.TimeoutError
+    return task.result()
+
+
 def task_wrapper(
     afunc: abc.Callable[_P, abc.Coroutine[Any, Any, _T]] | None = None, *, critical: bool = False
 ):

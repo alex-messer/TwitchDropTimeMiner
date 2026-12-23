@@ -333,6 +333,23 @@ def test_broken_stream_does_not_hold_up_the_watching(run, monkeypatch):
     run(scenario)
 
 
+def test_watching_stops_even_if_a_signal_was_just_sent(run, monkeypatch):
+    async def scenario(client):
+        async def send_watch(channel):
+            # the signal is done already, but the loop doesn't know about it yet
+            asyncio.get_running_loop().call_soon(task.cancel)
+            return True
+
+        monkeypatch.setattr(Channel, "send_watch", send_watch)
+        client.watch(live_channel(client))
+        task = asyncio.create_task(client._watch_loop())
+        done, pending = await asyncio.wait([task], timeout=1)
+        task.cancel()
+        assert done
+
+    run(scenario)
+
+
 def test_canceled_waiting_leaves_nothing_behind(run):
     async def scenario(client):
         before = len(asyncio.all_tasks())
