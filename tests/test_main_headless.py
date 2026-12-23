@@ -168,3 +168,16 @@ def test_headless_settings_error_goes_to_stderr_not_messagebox(monkeypatch, stub
     assert exc.code == 4
     assert "error while loading the settings file" in capsys.readouterr().err
     assert stub_twitch.get("run") is None
+
+
+def test_lock_file_error_is_not_hidden(monkeypatch, stub_twitch):
+    import utils
+
+    def denied(path):
+        raise PermissionError("lock.file")
+
+    monkeypatch.setattr(utils, "lock_file", denied)
+    monkeypatch.setattr(sys, "argv", [str(MAIN), "--headless"])
+    with pytest.raises(PermissionError):
+        runpy.run_path(str(MAIN), run_name="__main__")
+    assert stub_twitch.get("run") is None
