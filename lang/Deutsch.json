@@ -2,6 +2,7 @@
     "english_name": "German",
     "status": {
         "terminated": "\nAnwendung gestoppt.\nFenster schließen, um die Anwendung zu beenden",
+        "restarting": "Ein Fehler ist aufgetreten, Neustart in {seconds} Sekunden...",
         "watching": "{channel} wird zugesehen",
         "goes_online": "{channel} ist ONLINE gegangen, wechseln...",
         "goes_offline": "{channel} ist OFFLINE gegangen, wechseln...",
@@ -157,6 +158,7 @@
                 "dark_mode": "Dunkler Modus: ",
                 "autoclaim_points": "Kanalpunkte automatisch abholen: ",
                 "extend_streaks": "Zuschauserien verlängern: ",
+                "auto_restart": "Nach einem Absturz neu starten: ",
                 "priority_mode": "Prioritätsmodus: ",
                 "proxy": "Proxy (Erfordert Neustart):",
                 "priority_only": "Nur Priorität: "

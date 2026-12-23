@@ -132,6 +132,10 @@ PING_TIMEOUT = timedelta(seconds=10)
 ONLINE_DELAY = timedelta(seconds=120)
 WATCH_INTERVAL = timedelta(seconds=20)
 STREAK_INTERVAL = timedelta(seconds=59)
+# Automatic restarts: more of them than this within the window end the application
+MAX_RESTARTS = 5
+RESTART_WINDOW = timedelta(minutes=10)
+RESTART_DELAY = 10  # seconds, doubled with every restart within the window
 # Strings
 WINDOW_TITLE = f"Twitch Drops Miner v{__version__}"
 # Logging

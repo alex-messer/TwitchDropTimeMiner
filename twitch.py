@@ -48,7 +48,10 @@ from constants import (
     DUMP_PATH,
     COOKIES_PATH,
     MAX_CHANNELS,
+    MAX_RESTARTS,
     GQL_QUERIES,
+    RESTART_DELAY,
+    RESTART_WINDOW,
     WATCH_INTERVAL,
     STREAK_INTERVAL,
     State,
@@ -398,6 +401,10 @@ class Twitch:
         self._auth_state: _AuthState = _AuthState(self)
         # Set once the user requests the application to close
         self.close_requested = asyncio.Event()
+        # What ended a critical background task, raised by the main loop
+        self._failure: Exception | None = None
+        # When the miner was restarted after a crash
+        self._restarts: list[float] = []
         self.points_stats: dict[int, ChannelPointsStats] = {}
         # Storing and watching channels
         self.channels: OrderedDict[int, Channel] = OrderedDict()
@@ -501,6 +508,13 @@ class Twitch:
         """
         self.change_state(State.EXIT)
 
+    def fail(self, exc: Exception) -> None:
+        """
+        Stops the miner, because one of its critical background tasks has crashed.
+        """
+        self._failure = exc
+        self.close()
+
     def request_close(self) -> None:
         """
         Called when the application is requested to close by the user,
@@ -569,14 +583,49 @@ class Twitch:
                 pass
         while True:
             try:
-                await self._run()
+                await self._run_session()
                 break
             except ReloadRequest:
                 await self.shutdown()
             except ExitRequest:
                 break
-            except aiohttp.ContentTypeError as exc:
-                raise RequestException(_("login", "unexpected_content")) from exc
+            except LoginException:
+                # only the user can solve this one
+                raise
+            except Exception:
+                if not self._can_restart():
+                    raise
+                logger.exception("The miner has crashed")
+                await self._prepare_restart()
+                if self.close_requested.is_set():
+                    break
+
+    async def _run_session(self) -> None:
+        try:
+            await self._run()
+        except aiohttp.ContentTypeError as exc:
+            raise RequestException(_("login", "unexpected_content")) from exc
+
+    def _can_restart(self) -> bool:
+        if not self.settings.auto_restart:
+            return False
+        oldest = time() - RESTART_WINDOW.total_seconds()
+        self._restarts = [stamp for stamp in self._restarts if stamp > oldest]
+        return len(self._restarts) < MAX_RESTARTS
+
+    async def _prepare_restart(self) -> None:
+        """
+        Stops everything the crash has left running, and waits before the next start.
+        """
+        delay = RESTART_DELAY * 2 ** len(self._restarts)
+        self._restarts.append(time())
+        self.gui.tray.change_icon("error")
+        self.gui.status.update(_("status", "restarting").format(seconds=delay))
+        await self.shutdown()
+        with suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(self.close_requested.wait(), timeout=delay)
+        self._failure = None
+        self._state = State.IDLE
 
     async def _run(self):
         """
@@ -862,6 +911,8 @@ class Twitch:
             elif self._state is State.EXIT:
                 self.gui.tray.change_icon("pickaxe")
                 self.gui.status.update(_("gui", "status", "exiting"))
+                if self._failure is not None and not self.close_requested.is_set():
+                    raise self._failure
                 # we've been requested to exit the application
                 break
             await self._state_change.wait()

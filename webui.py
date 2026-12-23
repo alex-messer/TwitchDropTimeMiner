@@ -68,6 +68,7 @@ WINDOW_COMPONENTS = {
 }
 BOOL_SETTINGS = frozenset((
     "web_dark_mode",
+    "auto_restart",
     "autostart_tray",
     "tray_notifications",
     "autoclaim_points",

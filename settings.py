@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 class SettingsFile(TypedDict):
     proxy: URL
     language: str
+    auto_restart: bool
     web_dark_mode: bool
     exclude: set[str]
     priority: list[str]
@@ -33,6 +34,7 @@ default_settings: SettingsFile = {
     "exclude": set(),
     # NOTE: not named dark_mode, because older versions stored that one as disabled by default
     "web_dark_mode": True,
+    "auto_restart": False,
     "autostart_tray": False,
     "extend_streaks": True,
     "autoclaim_points": True,
@@ -58,6 +60,7 @@ class Settings:
     # from settings file
     proxy: URL
     language: str
+    auto_restart: bool
     web_dark_mode: bool
     exclude: set[str]
     priority: list[str]

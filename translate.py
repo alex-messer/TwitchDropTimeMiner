@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 class StatusMessages(TypedDict):
     terminated: str
+    restarting: str
     watching: str
     goes_online: str
     goes_offline: str
@@ -185,6 +186,7 @@ class GUISettingsGeneral(TypedDict):
     dark_mode: str
     autoclaim_points: str
     extend_streaks: str
+    auto_restart: str
     priority_mode: str
     proxy: str
 
@@ -301,6 +303,7 @@ default_translation: Translation = {
     "english_name": "English",
     "status": {
         "terminated": "\nApplication Terminated.\nClose the window to exit the application.",
+        "restarting": "An error has occurred, restarting in {seconds} seconds...",
         "watching": "Watching: {channel}",
         "goes_online": "{channel} goes ONLINE, switching...",
         "goes_offline": "{channel} goes OFFLINE, switching...",
@@ -463,6 +466,7 @@ default_translation: Translation = {
                 "dark_mode": "Dark mode: ",
                 "autoclaim_points": "Auto-claim channel points: ",
                 "extend_streaks": "Extend watch streaks: ",
+                "auto_restart": "Restart after a crash: ",
                 "priority_mode": "Priority mode: ",
                 "proxy": "Proxy (requires restart):",
             },

@@ -136,7 +136,7 @@ def task_wrapper(
                 await afunc(*args, **kwargs)
             except (ExitRequest, ReloadRequest):
                 pass
-            except Exception:
+            except Exception as exc:
                 logger.exception(f"Exception in {afunc.__name__} task")
                 if critical:
                     # critical task's death should trigger a termination.
@@ -145,11 +145,11 @@ def task_wrapper(
                     from twitch import Twitch  # cyclic import
                     probe = args and args[0] or None  # extract from 'self' arg
                     if isinstance(probe, Twitch):
-                        probe.close()
+                        probe.fail(exc)
                     elif probe is not None:
                         probe = getattr(probe, "_twitch", None)  # extract from '_twitch' attr
                         if isinstance(probe, Twitch):
-                            probe.close()
+                            probe.fail(exc)
                 raise  # raise up to the wrapping task
         return wrapper
     if afunc is None:

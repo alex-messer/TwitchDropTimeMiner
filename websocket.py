@@ -98,7 +98,8 @@ class Websocket:
                 self.set_status(_("gui", "websocket", "disconnecting"))
                 await ws.close()
             if self._handle_task is not None:
-                with suppress(asyncio.TimeoutError, asyncio.CancelledError):
+                # NOTE: if the task has crashed, that was reported by its wrapper already
+                with suppress(Exception, asyncio.CancelledError):
                     await asyncio.wait_for(self._handle_task, timeout=2)
                 self._handle_task = None
             if remove:

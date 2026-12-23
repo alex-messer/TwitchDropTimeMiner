@@ -168,6 +168,8 @@ def test_settings(run):
         assert change("priority", ["b", "a", "b"]) == ["b", "a"]
         assert change("exclude", ["b", "a"]) == ["a", "b"]
         assert change("autoclaim_points", False) is False
+        assert ui.store.full()["settings"]["auto_restart"] is False
+        assert change("auto_restart", True) is True
         assert change("priority_mode", "ending_soonest") == "ending_soonest"
         assert change("language", "Deutsch") == "Deutsch"
         assert change("proxy", "http://me:secret@localhost:1") == "http://me:***@localhost:1"

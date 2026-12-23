@@ -97,6 +97,7 @@ export type PriorityMode = 'priority_only' | 'ending_soonest' | 'low_avbl_first'
 export interface Settings {
   language: string;
   web_dark_mode: boolean;
+  auto_restart: boolean;
   autostart: boolean;
   autostart_tray: boolean;
   tray_notifications: boolean;
