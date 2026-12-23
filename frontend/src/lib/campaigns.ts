@@ -24,8 +24,8 @@ function isFinished(campaign: Campaign): boolean {
 }
 
 function isWanted(game: string, settings: Settings): boolean {
-  if (settings.priority.includes(game)) return true;
-  return settings.priority_mode !== 'priority_only' && !settings.exclude.includes(game);
+  if (settings.exclude.includes(game)) return false;
+  return settings.priority_mode !== 'priority_only' || settings.priority.includes(game);
 }
 
 function matchesStatus(campaign: Campaign, filters: Filters, now: number): boolean {

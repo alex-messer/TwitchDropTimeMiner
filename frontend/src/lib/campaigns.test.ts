@@ -67,6 +67,12 @@ describe('isVisible', () => {
     ).toBe(false);
   });
 
+  it('leaves out excluded games, even if they have a priority', () => {
+    expect(visible({}, {}, { exclude: ['Game'] })).toBe(false);
+    expect(visible({}, {}, { exclude: ['Game'], priority_mode: 'ending_soonest' })).toBe(false);
+    expect(upNext([campaign()], settings({ exclude: ['Game'] }), undefined, NOW)).toEqual([]);
+  });
+
   it.each([
     ['not_linked', { eligible: false }],
     ['upcoming', { starts_at: NOW + 1 }],
