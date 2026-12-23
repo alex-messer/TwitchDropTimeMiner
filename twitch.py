@@ -72,6 +72,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("TwitchDrops")
 gql_logger = logging.getLogger("TwitchDrops.gql")
+# requests that must not be replaced by anything less urgent, all other states have an urgency of 0
+URGENCY: dict[State, int] = {State.INVENTORY_FETCH: 1, State.RESTART: 2, State.EXIT: 3}
 
 
 @dataclass
@@ -389,6 +391,8 @@ class Twitch:
         # State management
         self._state: State = State.IDLE
         self._state_change = asyncio.Event()
+        # True until the main loop starts to handle the state
+        self._state_pending: bool = False
         self.wanted_games: list[Game] = []
         self.inventory: list[DropsCampaign] = []
         self._drops: dict[str, TimedDrop] = {}
@@ -499,9 +503,12 @@ class Twitch:
         return self._auth_state._logged_in.wait()
 
     def change_state(self, state: State) -> None:
-        if self._state is not State.EXIT:
-            # prevent state changing once we switch to exit state
+        # NOTE: The main loop uses this for its own next step too. While it was busy, something more
+        # urgent may have been requested. There's no way back from the exit state at all.
+        is_locked = self._state_pending or self._state is State.EXIT
+        if not is_locked or URGENCY.get(state, 0) >= URGENCY.get(self._state, 0):
             self._state = state
+        self._state_pending = True
         self._state_change.set()
 
     def close(self):
@@ -661,6 +668,7 @@ class Twitch:
         channels: Final[OrderedDict[int, Channel]] = self.channels
         self.change_state(State.INVENTORY_FETCH)
         while True:
+            self._state_pending = False
             if self._state is State.IDLE:
                 if self.settings.dump:
                     self.request_close()

@@ -160,3 +160,96 @@ def test_missing_progress_does_not_end_the_watching(run, monkeypatch, context):
         task.cancel()
 
     run(scenario)
+
+
+def main_loop(client, during_channels_fetch):
+    """
+    Prepares the real main loop with a single game, and calls the function while its channels
+    are being fetched for the first time. Returns the number of inventory fetches.
+    """
+    game = SimpleNamespace(name="Game", slug="game")
+    # the main loop puts games into sets
+    game = type("Game", (), vars(game))()
+    campaign = MagicMock(
+        name="campaign", upcoming=False, drops=[], game=game, ends_at=1, allowed_channels=[]
+    )
+    campaign.can_earn_within.return_value = True
+    client.websocket = MagicMock(start=AsyncMock())
+    client._watch_loop = AsyncMock()
+    client._watchtime_loop = AsyncMock()
+    fetched = []
+
+    async def fetch_inventory():
+        fetched.append(1)
+        client.inventory[:] = [campaign]
+
+    async def get_live_streams(*args, **kwargs):
+        if len(fetched) == 1:
+            during_channels_fetch()
+        else:
+            client.request_close()
+        await asyncio.sleep(0)
+        return []
+
+    client.fetch_inventory = fetch_inventory
+    client.get_live_streams = get_live_streams
+    return fetched
+
+
+@pytest.mark.parametrize("later", [[], [State.CHANNEL_SWITCH], [State.CHANNELS_CLEANUP]])
+def test_reload_while_fetching_channels_is_not_lost(run, later):
+    async def scenario(client):
+        def reload():
+            for state in (State.INVENTORY_FETCH, *later):
+                client.change_state(state)
+
+        fetched = main_loop(client, reload)
+        await client._run()
+        assert len(fetched) == 2
+
+    run(scenario)
+
+
+def test_reload_while_fetching_the_inventory_is_not_lost(run):
+    async def scenario(client):
+        fetched = main_loop(client, client.request_close)
+        fetch_inventory = client.fetch_inventory
+
+        async def fetch_and_reload():
+            await fetch_inventory()
+            if len(fetched) == 1:
+                client.change_state(State.INVENTORY_FETCH)
+
+        client.fetch_inventory = fetch_and_reload
+        await client._run()
+        assert len(fetched) == 2
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("later", [[], [State.INVENTORY_FETCH]])
+def test_logout_while_fetching_channels_is_not_lost(run, later):
+    async def scenario(client):
+        def logout():
+            for state in (State.RESTART, *later):
+                client.change_state(state)
+
+        main_loop(client, logout)
+        with pytest.raises(ReloadRequest):
+            await client._run()
+
+    run(scenario)
+
+
+def test_exit_wins_over_everything(run):
+    async def scenario(client):
+        def close():
+            client.request_close()
+            for state in State:
+                client.change_state(state)
+
+        fetched = main_loop(client, close)
+        await client._run()
+        assert len(fetched) == 1
+
+    run(scenario)
