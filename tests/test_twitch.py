@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import pytest
 
+import twitch as twitch_module
 from twitch import Twitch
 from constants import State
 from exceptions import ExitRequest
@@ -108,3 +110,20 @@ def test_drop_is_counted_down_and_displayed(run):
         client.gui.clear_drop.assert_called_once()
 
     run(scenario)
+
+
+def test_cancelled_gql_request_is_sent_again(run, monkeypatch):
+    answers = [{"errors": [{"message": "request cancelled"}]}, {"data": {"ok": True}}]
+    monkeypatch.setattr(twitch_module, "ExponentialBackoff", lambda **kwargs: iter([0, 0]))
+
+    async def scenario(client):
+        @asynccontextmanager
+        async def request(method, url, **kwargs):
+            yield SimpleNamespace(json=AsyncMock(return_value=answers.pop(0)))
+
+        client.get_auth = AsyncMock(return_value=MagicMock(name="auth_state"))
+        client.request = request
+        assert await client.gql_request(MagicMock(name="operation")) == {"data": {"ok": True}}
+
+    run(scenario)
+    assert not answers
