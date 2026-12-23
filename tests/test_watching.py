@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import json
+from base64 import b64decode
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
@@ -9,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import channel as channel_module
 import twitch as twitch_module
 from channel import Channel, Stream
 from constants import ClientType, State
@@ -155,6 +158,19 @@ def test_spade_url_is_found_through_the_settings(run, link):
         )
         assert await channel.get_spade_url() == SPADE_URL
         assert requested[1] == link.split('"')[1]
+
+    run(scenario)
+
+
+def test_every_watch_event_has_the_current_time(run, monkeypatch):
+    times = iter(["first", "second"])
+    monkeypatch.setattr(channel_module, "isonow", lambda: next(times))
+
+    async def scenario(client):
+        client._auth_state.user_id = 1
+        stream = live_channel(client)._stream
+        events = [json.loads(b64decode(stream.spade_payload["data"]))[0] for _ in range(2)]
+        assert [event["properties"]["client_time"] for event in events] == ["first", "second"]
 
     run(scenario)
 
