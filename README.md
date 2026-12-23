@@ -6,7 +6,7 @@
 > - It's developed independently by [alex-messer](https://github.com/alex-messer), and deliberately goes a different way than the original.
 > - DevilXD, the author of the original, isn't involved in this fork, and neither reviews, endorses nor supports it.
 > - Please don't report problems with this fork to the original project.
-> - The application still calls itself "Twitch Drops Miner (by DevilXD)" in some places, such as its window title. A build from this repository is this fork anyway.
+> - The application is still called "Twitch Drops Miner", like the original. A build from this repository is this fork.
 
 This application mines timed Twitch drops without playing any stream. It picks a suitable channel, switches to another one when it goes offline, and claims the drops for you.
 
