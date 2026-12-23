@@ -300,12 +300,9 @@ class TimedDrop(BaseDrop):
         self._twitch.gui.inv.update_drop(self)
 
     def _update_real_minutes(self, delta: int) -> None:
-        if self.real_current_minutes + delta < 0:
-            self.real_current_minutes = 0
-        if self.real_current_minutes + delta < self.required_minutes:
-            self.real_current_minutes += delta
-        else:
-            self.real_current_minutes = self.required_minutes
+        self.real_current_minutes = min(
+            max(self.real_current_minutes + delta, 0), self.required_minutes
+        )
         self.extra_current_minutes = 0
         self._on_state_changed()
 

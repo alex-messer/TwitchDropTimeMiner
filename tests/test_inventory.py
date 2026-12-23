@@ -36,3 +36,31 @@ def test_claimed_drop_sends_a_notification(monkeypatch, claimed):
     assert settings is twitch.settings
     assert event is Event.CLAIMED_DROP
     assert "Nebula Frontier" in message and drop.rewards_text() in message
+
+
+def campaign_with_minutes(*minutes: int) -> DropsCampaign:
+    """The drops of campaign 7 need 60, 120, 180 and 240 minutes."""
+    campaign = DropsCampaign(MagicMock(name="twitch"), campaign_data(7), {})
+    for drop, current in zip(campaign.drops, minutes, strict=True):
+        drop.real_current_minutes = current
+    return campaign
+
+
+def test_unchanged_progress_restarts_the_countdown():
+    campaign = campaign_with_minutes(10, 10, 10, 10)
+    drop = next(iter(campaign.drops))
+    drop.update_minutes(10)
+    assert [d.real_current_minutes for d in campaign.drops] == [10, 10, 10, 10]
+    campaign._twitch.display_drop.assert_called_once()
+
+
+@pytest.mark.parametrize("new_minutes, expected", [
+    (31, [31, 11, 1, 180]),
+    (10, [10, 0, 0, 159]),
+    (-5, [0, 0, 0, 149]),
+    (99, [60, 40, 30, 209]),
+])
+def test_progress_stays_within_the_minutes_of_each_drop(new_minutes, expected):
+    campaign = campaign_with_minutes(30, 10, 0, 179)
+    next(iter(campaign.drops)).update_minutes(new_minutes)
+    assert [d.real_current_minutes for d in campaign.drops] == expected
