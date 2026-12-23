@@ -164,6 +164,7 @@ def unmask_proxy(raw_url: str, current: URL) -> str:
 def settings_item(settings: Settings, *, autostart: bool) -> Item:
     return {
         "language": settings.language,
+        "web_dark_mode": settings.web_dark_mode,
         "autostart": autostart,
         "autostart_tray": settings.autostart_tray,
         "tray_notifications": settings.tray_notifications,

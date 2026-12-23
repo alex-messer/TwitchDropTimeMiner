@@ -53,7 +53,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger("TwitchDrops")
 # updates are collected for this long before they're sent out together, in seconds
 UPDATE_DELAY = 0.05
+# --color-background-body of the light and the dark theme, see frontend/src/tokens.css
+BACKGROUNDS = {"light": "#f7f7f8", "dark": "#0e0e10"}
 BOOL_SETTINGS = frozenset((
+    "web_dark_mode",
     "autostart_tray",
     "tray_notifications",
     "autoclaim_points",
@@ -253,6 +256,7 @@ class WebUI:
             get_state=self.store.full,
             get_image=self._get_image,
             run_command=self.run_command,
+            get_theme=self._get_theme,
         )
         self._window = WindowProcess(
             on_closed=twitch.request_close, on_failed=self._open_in_browser
@@ -318,6 +322,9 @@ class WebUI:
         else:
             await self._open_window()
 
+    def _get_theme(self) -> str:
+        return "dark" if self.twitch.settings.web_dark_mode else "light"
+
     async def _open_window(self) -> None:
         self.tray.hide()
         await self._window.open({
@@ -325,6 +332,7 @@ class WebUI:
             "title": WINDOW_TITLE,
             "width": 1180,
             "height": 780,
+            "background": BACKGROUNDS[self._get_theme()],
         })
 
     def _open_in_browser(self) -> None:

@@ -50,11 +50,13 @@ class WebServer:
         get_state: abc.Callable[[], JsonType],
         get_image: abc.Callable[[str], abc.Awaitable[Path | None]],
         run_command: abc.Callable[[str, JsonType], None],
+        get_theme: abc.Callable[[], str],
     ) -> None:
         self._static_path = static_path
         self._get_state = get_state
         self._get_image = get_image
         self._run_command = run_command
+        self._get_theme = get_theme
         self._runner: web.AppRunner | None = None
         self._port: int = 0
         self._session = secrets.token_urlsafe(32)
@@ -154,7 +156,10 @@ class WebServer:
         return response
 
     async def _index(self, request: web.Request) -> web.StreamResponse:
-        return web.FileResponse(self._static_path / "index.html")
+        page = (self._static_path / "index.html").read_text("utf8")
+        # with the wrong theme, the page would flash in the wrong colors until it's connected
+        page = page.replace('data-theme="dark"', f'data-theme="{self._get_theme()}"', 1)
+        return web.Response(text=page, content_type="text/html")
 
     async def _create_session(self, request: web.Request) -> web.StreamResponse:
         ticket = (await self._read_json(request)).get("ticket")

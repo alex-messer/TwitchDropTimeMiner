@@ -67,7 +67,7 @@ def test_log_is_limited():
 
 def test_proxy_password_never_leaves():
     settings = SimpleNamespace(
-        language="English", autostart_tray=False, tray_notifications=True, autoclaim_points=True,
+        language="English", web_dark_mode=True, autostart_tray=False, tray_notifications=True, autoclaim_points=True,
         extend_streaks=True, enable_badges_emotes=False, available_drops_check=False,
         priority_mode=PriorityMode.PRIORITY_ONLY, priority=["b", "a"], exclude={"d", "c"},
         proxy=URL("http://user:secret@localhost:8080"), cookies="other",

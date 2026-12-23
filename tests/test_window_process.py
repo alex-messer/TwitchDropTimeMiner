@@ -6,7 +6,9 @@ import asyncio
 import window_process
 from window_process import WindowProcess
 
-CONFIG = {"url": "http://127.0.0.1:1/", "title": "Test", "width": 1, "height": 1}
+CONFIG = {
+    "url": "http://127.0.0.1:1/", "title": "Test", "width": 1, "height": 1, "background": "#0e0e10"
+}
 
 
 def run(monkeypatch, script, scenario):

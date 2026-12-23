@@ -15,6 +15,7 @@ class SettingsFile(TypedDict):
     proxy: URL
     language: str
     dark_mode: bool
+    web_dark_mode: bool
     exclude: set[str]
     priority: list[str]
     autostart_tray: bool
@@ -32,6 +33,8 @@ default_settings: SettingsFile = {
     "priority": [],
     "exclude": set(),
     "dark_mode": False,
+    # the web interface has its own setting, because it starts out dark
+    "web_dark_mode": True,
     "autostart_tray": False,
     "extend_streaks": True,
     "autoclaim_points": True,
@@ -59,6 +62,7 @@ class Settings:
     proxy: URL
     language: str
     dark_mode: bool
+    web_dark_mode: bool
     exclude: set[str]
     priority: list[str]
     autostart_tray: bool

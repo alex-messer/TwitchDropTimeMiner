@@ -30,7 +30,7 @@ class Scenario:
 
 @pytest.fixture
 def serve(tmp_path):
-    (tmp_path / "index.html").write_text("page")
+    (tmp_path / "index.html").write_text('<html data-theme="dark">')
     image_path = tmp_path / "image.png"
     image_path.write_bytes(b"\x89PNG" + bytes(20))
     text_path = tmp_path / "wrong.png"
@@ -54,6 +54,7 @@ def serve(tmp_path):
                 get_state=lambda: {"count": 1},
                 get_image=get_image,
                 run_command=run_command,
+                get_theme=lambda: "light",
             )
             await server.start()
             # NOTE: cookies of IP addresses are dropped by default
@@ -187,5 +188,14 @@ def test_files_outside_of_the_folder_are_not_served(serve):
         url = yarl.URL(f"{s.server.origin}/%2e%2e/%2e%2e/etc/passwd", encoded=True)
         async with s.client.get(url) as response:
             assert response.status in (403, 404)
+
+    serve(scenario)
+
+
+def test_page_has_the_current_theme(serve):
+    async def scenario(test):
+        async with test.client.get(test.server.origin + "/") as response:
+            assert response.content_type == "text/html"
+            assert await response.text() == '<html data-theme="light">'
 
     serve(scenario)

@@ -87,6 +87,7 @@
             {/each}
           </select>
         </label>
+        <Switch {store} name="web_dark_mode" label="gui.settings.general.dark_mode" />
         <Switch {store} name="autoclaim_points" label="gui.settings.general.autoclaim_points" />
         <Switch {store} name="extend_streaks" label="gui.settings.general.extend_streaks" />
         <Switch {store} name="autostart" label="gui.settings.general.autostart" />
@@ -144,22 +145,22 @@
   .columns {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--gap);
+    gap: var(--space-3);
   }
 
   .card {
     display: grid;
-    gap: 6px;
+    gap: var(--space-1);
   }
 
   .card h2 {
-    margin-bottom: 6px;
+    margin-bottom: var(--space-1);
   }
 
   .reload {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 16px;
+    gap: var(--space-3);
   }
 
   .row {
@@ -167,14 +168,14 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 6px 16px;
-    min-height: 44px;
+    gap: var(--space-1) var(--space-3);
+    min-height: var(--button-size-touch);
   }
 
   form {
     display: grid;
-    gap: 6px;
-    margin-top: 8px;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
   }
 
   form .field {
@@ -182,7 +183,7 @@
   }
 
   .small {
-    font-size: 0.87rem;
+    font-size: var(--font-size-5);
   }
 
   .hint {
@@ -190,7 +191,7 @@
   }
 
   .warning {
-    color: var(--warn);
+    color: var(--color-text-warn);
     white-space: pre-line;
   }
 

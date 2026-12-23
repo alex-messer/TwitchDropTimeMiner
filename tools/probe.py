@@ -87,6 +87,7 @@ async def main(command: list[str]) -> int:
     )
     assert process.stdin is not None
     config = {"url": f"http://127.0.0.1:{port}/", "title": "Probe", "width": 1100, "height": 760}
+    config["background"] = "#0e0e13"
     process.stdin.write(json.dumps(config).encode() + b"\n")
     await process.stdin.drain()
     exited = asyncio.create_task(process.wait())

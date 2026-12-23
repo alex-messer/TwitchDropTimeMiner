@@ -31,6 +31,7 @@ class WindowConfig(TypedDict):
     title: str
     width: int
     height: int
+    background: str
 
 
 def _open_stdin() -> TextIO:
@@ -73,7 +74,7 @@ def run() -> int:
             width=config["width"],
             height=config["height"],
             min_size=(360, 480),
-            background_color="#0e0e13",
+            background_color=config["background"],
             text_select=True,
         )
     except ImportError as exc:

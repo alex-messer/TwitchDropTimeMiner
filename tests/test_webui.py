@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import asyncio
 import logging
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -222,3 +223,22 @@ def test_code_for_the_login(run):
         assert ui.store.full()["login"]["code"] is None
 
     run(scenario)
+
+
+def test_window_opens_in_the_color_of_the_theme(run):
+    async def scenario(twitch, ui):
+        await ui._open_window()
+        assert ui._window.open.call_args.args[0]["background"] == webui.BACKGROUNDS["dark"]
+        ui.run_command("set_setting", {"key": "web_dark_mode", "value": False})
+        assert ui.store.full()["settings"]["web_dark_mode"] is False
+        await ui._open_window()
+        assert ui._window.open.call_args.args[0]["background"] == webui.BACKGROUNDS["light"]
+
+    run(scenario)
+
+
+def test_window_colors_match_the_page():
+    tokens = Path(webui.__file__).with_name("frontend").joinpath("src", "tokens.css").read_text()
+    for theme, color in webui.BACKGROUNDS.items():
+        block = tokens.partition(f"[data-theme='{theme}']")[2].partition("}")[0]
+        assert f"--color-background-body: {color};" in block
