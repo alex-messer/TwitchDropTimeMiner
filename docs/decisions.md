@@ -12,7 +12,10 @@ Each of them can be changed, but the reason should still be valid afterwards.
 | One WebSocket, with the full state as the first message | Changes need no sequence numbers and nothing has to be requested again, since both use the same connection. |
 | The state lists every field (`web_state.py`) | Tokens, cookies and the proxy password can't end up in the interface by accident. |
 | The page counts down the seconds | There's no message every second only for a timer. |
-| Svelte, no other libraries for the interface or its state | 82 kB of JavaScript, 29 kB compressed. |
+| Svelte, no other libraries for the interface or its state | 86 kB of JavaScript, 30 kB compressed. |
 | `content-visibility` instead of a virtual list | 225 campaigns scroll at 17 ms per frame, while searching in the page and the keyboard keep working. |
+| The design tokens of Twitch, in a dark and a light theme | It looks like the site it belongs to. Where the values come from is in [design-tokens.md](design-tokens.md). |
+| `web_dark_mode` is separate from `dark_mode` | The new interface starts out dark. In existing settings, an unset `dark_mode` looks the same as one that was turned off. |
+| The server puts the theme into the page | The window would flash in the wrong colors until the settings have arrived. |
 | The log takes nothing below the level `CALL` | Debug messages contain request headers, and with them the access token. |
 | `tkinter` is only imported by `gui.py` | It can be removed together with the old interface. |

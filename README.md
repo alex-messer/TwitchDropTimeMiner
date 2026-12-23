@@ -35,7 +35,7 @@ Every several seconds, the application pretends to watch a particular stream by 
 
 ### New interface:
 
-A new interface is available for testing. Start the application with `--new-ui` to use it, all of your settings are kept. It adapts to narrow windows, and shows the campaigns of the last run right after the start.
+A new interface is available for testing. Start the application with `--new-ui` to use it, all of your settings are kept. It has a dark and a light mode, adapts to narrow windows, and shows the campaigns of the last run right after the start.
 
 ![New interface](docs/new-ui.png)
 
