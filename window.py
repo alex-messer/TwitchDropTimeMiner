@@ -77,8 +77,9 @@ def run() -> int:
             background_color=config["background"],
             text_select=True,
         )
-    except ImportError as exc:
-        print(f"Window unavailable: {exc}", file=sys.stderr)
+    except Exception as exc:
+        # NOTE: besides missing modules, the system libraries raise all kinds of exceptions
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_UNAVAILABLE
 
     def follow_parent() -> None:
@@ -94,6 +95,6 @@ def run() -> int:
     try:
         webview.start(on_started, gui="edgechromium" if sys.platform == "win32" else None)
     except WebViewException as exc:
-        print(f"Window unavailable: {exc}", file=sys.stderr)
+        print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_UNAVAILABLE
     return 0

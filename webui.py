@@ -1,6 +1,7 @@
-"""The user interface shown as a web page, either in its own window or in the browser."""
+"""The user interface shown as a web page in its own window."""
 from __future__ import annotations
 
+import sys
 import asyncio
 import logging
 from inspect import signature
@@ -55,6 +56,15 @@ logger = logging.getLogger("TwitchDrops")
 UPDATE_DELAY = 0.05
 # --color-background-body of the light and the dark theme, see frontend/src/tokens.css
 BACKGROUNDS = {"light": "#f7f7f8", "dark": "#0e0e10"}
+# what the window needs, shown to the user if it can't be opened
+WINDOW_COMPONENTS = {
+    "win32": (
+        "Microsoft Edge WebView2 Runtime\n"
+        "https://developer.microsoft.com/microsoft-edge/webview2/"
+    ),
+    "linux": "GTK 3, WebKitGTK 4.1, PyGObject",
+    "darwin": "WebKit (macOS)",
+}
 BOOL_SETTINGS = frozenset((
     "web_dark_mode",
     "autostart_tray",
@@ -75,6 +85,17 @@ class _LogHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         self._ui.print(self.format(record))
+
+
+def show_error(message: str) -> None:
+    # only needed without a window, and the miner has to work without tkinter
+    import tkinter as tk
+    from tkinter import messagebox
+
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showerror(WINDOW_TITLE, message, parent=root)
+    root.destroy()
 
 
 class _Status:
@@ -259,8 +280,11 @@ class WebUI:
             get_theme=self._get_theme,
         )
         self._window = WindowProcess(
-            on_closed=twitch.request_close, on_failed=self._open_in_browser
+            on_closed=twitch.request_close,
+            on_crashed=self._on_window_crashed,
+            on_failed=self._on_window_failed,
         )
+        self._window_error: str | None = None
         self.status = _Status(self.store)
         self.websockets = _Websockets(self.store)
         self.login = _Login(self)
@@ -335,10 +359,22 @@ class WebUI:
             "background": BACKGROUNDS[self._get_theme()],
         })
 
-    def _open_in_browser(self) -> None:
-        # the user can't close the application by closing the browser, so it needs the icon
-        self.tray.show()
-        webopen(self._server.new_url())
+    def _on_window_crashed(self) -> None:
+        # the mining continues, and the icon opens a new window
+        if self.tray.SUPPORTED:
+            self.tray.show()
+        else:
+            self._on_window_failed("")
+
+    def _on_window_failed(self, details: str) -> None:
+        # nobody could see or stop the application without its window
+        message = _("gui", "web", "window_failed").format(
+            component=WINDOW_COMPONENTS.get(sys.platform, "WebKit")
+        )
+        # the rest is the traceback, which is in the log
+        reason = details.rpartition("\n")[2]
+        self._window_error = f"{message}\n\n{reason}".strip()
+        self.twitch.request_close()
 
     def show_window(self) -> None:
         if self._window.is_open:
@@ -368,6 +404,9 @@ class WebUI:
     def close_window(self) -> None:
         self.tray.stop()
         logger.removeHandler(self._handler)
+        if self._window_error is not None:
+            # NOTE: this waits for the user, so everything else has to be stopped already
+            show_error(self._window_error)
 
     def print(self, message: str) -> None:
         self.store.log(message)

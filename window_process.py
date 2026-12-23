@@ -9,7 +9,7 @@ import subprocess
 from contextlib import suppress
 from typing import TYPE_CHECKING
 
-from window import WINDOW_ARG
+from window import EXIT_UNAVAILABLE, WINDOW_ARG
 from constants import IS_PACKAGED, IS_APPIMAGE, SELF_PATH
 
 if TYPE_CHECKING:
@@ -32,9 +32,19 @@ def window_command() -> list[str]:
 
 class WindowProcess:
     def __init__(
-        self, *, on_closed: abc.Callable[[], None], on_failed: abc.Callable[[], None]
+        self,
+        *,
+        on_closed: abc.Callable[[], None],
+        on_crashed: abc.Callable[[], None],
+        on_failed: abc.Callable[[str], None],
     ) -> None:
+        """
+        on_closed: The user has closed the window.
+        on_crashed: The window has ended unexpectedly, and can be opened again.
+        on_failed: The window can't be shown on this system, called with the details.
+        """
         self._on_closed = on_closed
+        self._on_crashed = on_crashed
         self._on_failed = on_failed
         self._process: asyncio.subprocess.Process | None = None
         self._watch_task: asyncio.Task[None] | None = None
@@ -57,7 +67,7 @@ class WindowProcess:
             )
         except OSError as exc:
             logger.error(f"The window can't be started: {exc}")
-            self._on_failed()
+            self._on_failed(str(exc))
             return
         finally:
             self._starting = False
@@ -88,9 +98,12 @@ class WindowProcess:
         if process.returncode == 0:
             self._on_closed()
             return
-        details = output.decode(errors="replace").strip()
-        logger.warning(f"The window ended with code {process.returncode}: {details[-2000:]}")
-        self._on_failed()
+        details = output.decode(errors="replace").strip()[-2000:]
+        logger.warning(f"The window ended with code {process.returncode}: {details}")
+        if process.returncode == EXIT_UNAVAILABLE:
+            self._on_failed(details)
+        else:
+            self._on_crashed()
 
     async def close(self) -> None:
         process, self._process = self._process, None

@@ -19,7 +19,8 @@ def run(monkeypatch, script, scenario):
         events: asyncio.Queue[str] = asyncio.Queue()
         window = WindowProcess(
             on_closed=lambda: events.put_nowait("closed"),
-            on_failed=lambda: events.put_nowait("failed"),
+            on_crashed=lambda: events.put_nowait("crashed"),
+            on_failed=lambda details: events.put_nowait(f"failed: {details}"),
         )
         await scenario(window, events)
 
@@ -39,10 +40,20 @@ def test_closed_by_the_user(monkeypatch):
 def test_failure(monkeypatch):
     async def scenario(window, events):
         await window.open(CONFIG)
-        assert await events.get() == "failed"
+        assert await events.get() == "failed: No WebKit"
         assert not window.is_open
 
-    run(monkeypatch, "raise SystemExit(3)", scenario)
+    script = "import sys; print('No WebKit', file=sys.stderr); sys.exit(3)"
+    run(monkeypatch, script, scenario)
+
+
+def test_crash(monkeypatch):
+    async def scenario(window, events):
+        await window.open(CONFIG)
+        assert await events.get() == "crashed"
+        assert not window.is_open
+
+    run(monkeypatch, "raise SystemExit(1)", scenario)
 
 
 def test_stays_open_until_it_is_closed(monkeypatch):
@@ -72,7 +83,7 @@ def test_missing_program(monkeypatch):
     async def scenario(window, events):
         monkeypatch.setattr(window_process, "window_command", lambda: ["/missing/program"])
         await window.open(CONFIG)
-        assert await events.get() == "failed"
+        assert (await events.get()).startswith("failed: ")
         assert not window.is_open
 
     run(monkeypatch, "", scenario)

@@ -39,7 +39,7 @@ A new interface is available for testing. Start the application with `--new-ui` 
 
 ![New interface](docs/new-ui.png)
 
-- It's shown in its own window. If the system can't show it, it opens in your browser instead, and stays available from the tray icon.
+- It's shown in its own window. If the system can't show it, a message names the missing component, and the application doesn't start.
 - Only your own computer can open it. The address works a single time, and stops working after a minute.
 - The campaigns of the last run are stored in the `state.json` file, which doesn't contain any login information.
 - See [frontend/README.md](frontend/README.md) for how to build it when running from source.

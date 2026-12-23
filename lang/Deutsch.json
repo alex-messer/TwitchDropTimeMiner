@@ -204,6 +204,8 @@
             "nothing_mined": "Zurzeit wird kein Drop gesammelt",
             "watching": "Aktiver Kanal",
             "up_next": "Als Nächstes",
+            "up_next_hint": "Die Reihenfolge kann abweichen, je nachdem, welche Kanäle live sind.",
+            "window_failed": "Das Programmfenster lässt sich nicht öffnen. Dafür wird benötigt:\n{component}\n\nInstalliere es und starte das Programm erneut.",
             "current_drop": "Aktueller Drop",
             "no_campaigns": "Keine Kampagne passt zu den Filtern.",
             "no_channels": "Noch keine Kanäle vorhanden.",

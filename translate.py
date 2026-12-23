@@ -244,6 +244,8 @@ class GUIWeb(TypedDict):
     nothing_mined: str
     watching: str
     up_next: str
+    up_next_hint: str
+    window_failed: str
     current_drop: str
     no_campaigns: str
     no_channels: str
@@ -539,6 +541,11 @@ default_translation: Translation = {
             "nothing_mined": "Nothing is being mined right now",
             "watching": "Watching",
             "up_next": "Up next",
+            "up_next_hint": "The order can change, depending on which channels are live.",
+            "window_failed": (
+                "The application window can't be opened. It needs:\n{component}\n\n"
+                "Install it and start the application again."
+            ),
             "current_drop": "Current drop",
             "no_campaigns": "No campaigns match the filters.",
             "no_channels": "There are no channels yet.",

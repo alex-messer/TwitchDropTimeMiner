@@ -1,6 +1,7 @@
 """The web interface together with the demo client, without the window and the tray."""
 from __future__ import annotations
 
+import sys
 import json
 import asyncio
 import logging
@@ -181,14 +182,33 @@ def test_settings(run):
     run(scenario)
 
 
-def test_failed_window_opens_the_browser(run):
+def test_missing_window_ends_the_application_with_a_message(run, monkeypatch):
+    show_error = MagicMock(name="show_error")
+    monkeypatch.setattr(webui, "show_error", show_error)
+    monkeypatch.setitem(webui.WINDOW_COMPONENTS, sys.platform, "WebView2 Runtime")
+
     async def scenario(twitch, ui):
+        ui._on_window_failed("Traceback\nthe reason")
+        assert twitch.close_requested.is_set()
+        # everything has to be stopped before the message waits for the user
+        assert not show_error.called
+
+    run(scenario)
+    message = show_error.call_args.args[0]
+    assert "WebView2 Runtime" in message
+    assert message.endswith("the reason")
+    assert "Traceback" not in message
+    # the browser isn't a replacement for the window
+    assert not webui.webopen.called
+
+
+def test_crashed_window_keeps_mining(run, monkeypatch):
+    async def scenario(twitch, ui):
+        monkeypatch.setattr(ui.tray, "SUPPORTED", True, raising=False)
         ui.tray.show = MagicMock(name="show")
-        await ui._server.start()
-        ui._open_in_browser()
-        assert webui.webopen.call_args.args[0].startswith(ui._server.origin)
-        # otherwise there would be no way to get back to the page
+        ui._on_window_crashed()
         assert ui.tray.show.called
+        assert not twitch.close_requested.is_set()
 
     run(scenario)
 
