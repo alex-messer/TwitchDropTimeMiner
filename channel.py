@@ -13,7 +13,7 @@ import aiohttp
 from yarl import URL
 
 from utils import Game, json_minify, isonow
-from exceptions import MinerException, RequestException
+from exceptions import SpadeUrlError, MinerException, RequestException
 from constants import CALL, GQL_QUERIES, ONLINE_DELAY, URLType, GQLQuery
 
 if TYPE_CHECKING:
@@ -317,13 +317,13 @@ class Channel:
         if not match:
             match = re.search(SETTINGS_PATTERN, streamer_html, re.I)
             if not match:
-                raise MinerException("Error while spade_url extraction: step #1")
+                raise SpadeUrlError("Error while spade_url extraction: step #1")
             streamer_settings = match.group(1)
             async with self._twitch.request("GET", streamer_settings) as response2:
                 settings_js: str = await response2.text(encoding="utf8")
             match = re.search(SPADE_PATTERN, settings_js, re.I)
             if not match:
-                raise MinerException("Error while spade_url extraction: step #2")
+                raise SpadeUrlError("Error while spade_url extraction: step #2")
         return URLType(match.group(1))
 
     def _check_drops_enabled(self, available_drops: list[JsonType]) -> bool:

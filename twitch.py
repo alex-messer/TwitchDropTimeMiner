@@ -25,6 +25,7 @@ from exceptions import (
     ExitRequest,
     GQLException,
     ReloadRequest,
+    SpadeUrlError,
     LoginException,
     MinerException,
     RequestInvalid,
@@ -161,12 +162,12 @@ class _AuthState:
                     #     "verification_uri": "https://www.twitch.tv/activate?device-code=ABCDEFGH"
                     # }
                     response_json: JsonType = await response.json()
-                    device_code: str = response_json["device_code"]
                     if response.status != 200:
                         raise LoginException(
                             f"Twitch rejected the login: {response_json.get('message')} "
                             f"(HTTP {response.status})"
                         )
+                    device_code: str = response_json["device_code"]
                     user_code: str = response_json["user_code"]
                     interval: int = response_json["interval"]
                     verification_uri: URL = URL(response_json["verification_uri"])
@@ -471,6 +472,8 @@ class Twitch:
         self.watching_channel: AwaitableValue[Channel] = AwaitableValue()
         self._watching_task: asyncio.Task[None] | None = None
         self._watching_restart = asyncio.Event()
+        # channels that can't be watched, tried again after the next inventory fetch
+        self._unwatchable: set[int] = set()
         self._watchtime_task: asyncio.Task[None] | None = None
         # Websocket
         self.websocket = WebsocketPool(self)
@@ -694,6 +697,7 @@ class Twitch:
                 # ensure the websocket is running
                 await self.websocket.start()
                 await self.fetch_inventory()
+                self._unwatchable.clear()
                 self.gui.set_games(set(campaign.game for campaign in self.inventory))
                 # Save state on every inventory fetch
                 self.save()
@@ -950,7 +954,14 @@ class Twitch:
                 self.stop_watching()
                 continue
             # logger.log(CALL, f"Sending watch payload to: {channel.name}")
-            succeeded: bool = await channel.send_watch()
+            try:
+                succeeded: bool = await channel.send_watch()
+            except SpadeUrlError as exc:
+                logger.error(f"Skipping channel {channel.name}: {exc}")
+                self._unwatchable.add(channel.id)
+                self.stop_watching()
+                self.change_state(State.CHANNEL_SWITCH)
+                continue
             last_sent: float = time()
             if not succeeded:
                 logger.log(CALL, f"Watch requested failed for channel: {channel.name}")
@@ -1042,8 +1053,8 @@ class Twitch:
         """
         Determines if the given channel qualifies as a watching candidate.
         """
-        # exit early if stream is offline
-        if not channel.online:
+        # exit early if stream is offline, or its watch events can't be sent
+        if not channel.online or channel.id in self._unwatchable:
             return False
         for campaign in self.inventory:
             if (
