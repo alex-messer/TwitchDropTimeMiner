@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 class SettingsFile(TypedDict):
     proxy: URL
     language: str
-    dark_mode: bool
     web_dark_mode: bool
     exclude: set[str]
     priority: list[str]
@@ -32,8 +31,7 @@ default_settings: SettingsFile = {
     "proxy": URL(),
     "priority": [],
     "exclude": set(),
-    "dark_mode": False,
-    # the web interface has its own setting, because it starts out dark
+    # NOTE: not named dark_mode, because older versions stored that one as disabled by default
     "web_dark_mode": True,
     "autostart_tray": False,
     "extend_streaks": True,
@@ -52,7 +50,6 @@ class Settings:
     log: bool
     tray: bool
     dump: bool
-    new_ui: bool
     headless: bool
     # args properties
     debug_ws: int
@@ -61,7 +58,6 @@ class Settings:
     # from settings file
     proxy: URL
     language: str
-    dark_mode: bool
     web_dark_mode: bool
     exclude: set[str]
     priority: list[str]

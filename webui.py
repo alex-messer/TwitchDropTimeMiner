@@ -13,6 +13,7 @@ from tray import TrayIcon
 from cache import ImageCache
 from translate import _
 from autostart import Autostart
+from dialogs import show_error
 from followers import FollowerTracker
 from window_process import WindowProcess
 from web_server import CommandError, WebServer
@@ -85,17 +86,6 @@ class _LogHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         self._ui.print(self.format(record))
-
-
-def show_error(message: str) -> None:
-    # only needed without a window, and the miner has to work without tkinter
-    import tkinter as tk
-    from tkinter import messagebox
-
-    root = tk.Tk()
-    root.withdraw()
-    messagebox.showerror(WINDOW_TITLE, message, parent=root)
-    root.destroy()
 
 
 class _Status:
@@ -258,9 +248,6 @@ class _Followers:
     def remove_channel(self, login: str) -> None:
         self._store.remove("followers", login)
 
-    def refreshed(self) -> None:
-        pass
-
 
 class _Tray(TrayIcon):
     def __init__(self, ui: WebUI) -> None:
@@ -419,7 +406,7 @@ class WebUI:
         logger.removeHandler(self._handler)
         if self._window_error is not None:
             # NOTE: this waits for the user, so everything else has to be stopped already
-            show_error(self._window_error)
+            show_error(WINDOW_TITLE, self._window_error)
 
     def print(self, message: str) -> None:
         self.store.log(message)

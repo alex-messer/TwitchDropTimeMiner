@@ -215,11 +215,11 @@ def test_status_lines_reach_stdout_even_when_parent_level_is_warning():
         parent.setLevel(old_level)
 
 
-# --- main.py startup wiring (real process; no network, no Tk window) ---------------
+# --- main.py startup wiring (real process; no network, no window) ---------------
 
 def test_main_headless_rejects_abbreviated_flag_on_stderr():
     # allow_abbrev=False: "--headl" must not be accepted as "--headless", and in headless
-    # mode argparse errors go to stderr instead of a Tk messagebox
+    # mode argparse errors go to stderr instead of a message box
     result = subprocess.run(
         [sys.executable, "main.py", "--headless", "--headl"],
         cwd=ROOT,

@@ -194,7 +194,7 @@ def test_missing_window_ends_the_application_with_a_message(run, monkeypatch):
         assert not show_error.called
 
     run(scenario)
-    message = show_error.call_args.args[0]
+    message = show_error.call_args.args[1]
     assert "WebView2 Runtime" in message
     assert message.endswith("the reason")
     assert "Traceback" not in message

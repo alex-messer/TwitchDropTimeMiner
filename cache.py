@@ -23,13 +23,10 @@ if TYPE_CHECKING:
     from twitch import Twitch
     from pathlib import Path
 
-    from PIL.Image import Image
-    from typing_extensions import TypeAlias
 
 
 logger = logging.getLogger("TwitchDrops")
 ImageHash = NewType("ImageHash", str)
-ImageSize: TypeAlias = "tuple[int, int]"
 
 
 class ExpiringHash(TypedDict):
@@ -101,30 +98,18 @@ class ImageCache:
     def _new_expires(self) -> datetime:
         return datetime.now(timezone.utc) + self.LIFETIME
 
-    @staticmethod
-    def _resize(image: Image, size: ImageSize | None) -> Image:
-        if size is None or image.size == size:
-            return image
-        return image.resize(size, Image_module.Resampling.LANCZOS)
-
-    # NOTE: The two methods below run in a worker thread, to not freeze the GUI.
-    # They can't touch any Tk objects.
-    def _read(self, img_hash: ImageHash, size: ImageSize | None) -> Image:
-        with Image_module.open(CACHE_PATH / img_hash) as image:
-            image.load()  # force full decode so broken data is caught here
-            return self._resize(image, size)
-
-    def _store(self, data: bytes, size: ImageSize | None) -> tuple[ImageHash, Image]:
+    def _store(self, data: bytes) -> ImageHash:
+        # NOTE: This runs in a worker thread, to not hold up everything else.
         with Image_module.open(io.BytesIO(data)) as image:
-            image.load()
-            # NOTE: the original data is stored as is, regardless of the extension
-            img_hash = ImageHash(f"{hashlib.sha256(data).hexdigest()}.png")
-            path = CACHE_PATH / img_hash
-            with self._store_lock:
-                # different URLs can lead to the same image, while broken files need replacing
-                if not path.exists() or path.read_bytes() != data:
-                    path.write_bytes(data)
-            return img_hash, self._resize(image, size)
+            image.load()  # force full decode so broken data is caught here
+        # NOTE: the original data is stored as is, regardless of the extension
+        img_hash = ImageHash(f"{hashlib.sha256(data).hexdigest()}.png")
+        path = CACHE_PATH / img_hash
+        with self._store_lock:
+            # different URLs can lead to the same image, while broken files need replacing
+            if not path.exists() or path.read_bytes() != data:
+                path.write_bytes(data)
+        return img_hash
 
     async def _download(self, url: URLType) -> bytes | None:
         for delay in self.RETRY_DELAYS:
@@ -146,43 +131,28 @@ class ImageCache:
         self._altered = True
         return self._hashes[url]["hash"]
 
-    async def _fetch(self, url: URLType, size: ImageSize | None) -> tuple[ImageHash, Image] | None:
+    async def _fetch(self, url: URLType) -> ImageHash | None:
         data = await self._download(url)
         if data is None:
             return None
         try:
-            img_hash, image = await asyncio.to_thread(self._store, data, size)
+            img_hash = await asyncio.to_thread(self._store, data)
         except IMAGE_ERRORS as exc:
             logger.info(f"Image can't be used: {url}: {exc!r}")
             return None
         self._hashes[url] = {"hash": img_hash, "expires": self._new_expires()}
         self._altered = True
-        return img_hash, image
-
-    async def get(
-        self, url: URLType, size: ImageSize | None = None
-    ) -> tuple[ImageHash, Image] | None:
-        """
-        Returns the image from the given URL, downloading it if necessary.
-        If the image isn't available, the next call tries to download it again.
-        """
-        async with self._locks.setdefault(url, asyncio.Lock()):
-            if (img_hash := self.lookup(url)) is not None:
-                try:
-                    return img_hash, await asyncio.to_thread(self._read, img_hash, size)
-                except IMAGE_ERRORS:
-                    # missing or broken file, download it again
-                    pass
-            return await self._fetch(url, size)
+        return img_hash
 
     async def get_path(self, url: URLType) -> Path | None:
         """
-        Same as 'get', but returns the path to the original image file, without decoding it.
+        Returns the path to the image from the given URL, downloading it if necessary.
+        If the image isn't available, the next call tries to download it again.
         """
         async with self._locks.setdefault(url, asyncio.Lock()):
             if (img_hash := self.lookup(url)) is not None:
                 path = CACHE_PATH / img_hash
                 if path.exists():
                     return path
-            fetched = await self._fetch(url, None)
-            return CACHE_PATH / fetched[0] if fetched is not None else None
+            img_hash = await self._fetch(url)
+            return CACHE_PATH / img_hash if img_hash is not None else None

@@ -8,11 +8,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-GUI_MODULES = {"gui"}
 # these only run on Windows, or build the packages
 PLATFORM_MODULES = {"registry"}
 MODULES = sorted(
-    path.stem for path in ROOT.glob("*.py") if path.stem not in GUI_MODULES | PLATFORM_MODULES
+    path.stem for path in ROOT.glob("*.py") if path.stem not in PLATFORM_MODULES
 )
 
 

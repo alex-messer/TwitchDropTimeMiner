@@ -41,9 +41,6 @@ class FollowerView(Protocol):
 
     def remove_channel(self, login: str) -> None: ...
 
-    def refreshed(self) -> None:
-        """Called after a group of channels has changed."""
-
 
 class FollowerTracker:
     """Keeps the list of the followed channels that are currently live up to date."""
@@ -112,7 +109,6 @@ class FollowerTracker:
         finally:
             for task in tasks:
                 task.cancel()
-        self._view.refreshed()
         errors = [exc for task in done if (exc := task.exception()) is not None]
         if errors:
             self._view.set_status(str(errors[0]) or "Error")
@@ -150,7 +146,6 @@ class FollowerTracker:
                     setattr(followed, name, getattr(previous, name))
             self.channels[login] = followed
             self._view.show_channel(followed)
-        self._view.refreshed()
 
     def _update_points(self, channel: Channel, points: int) -> None:
         followed = self.channels[channel._login]

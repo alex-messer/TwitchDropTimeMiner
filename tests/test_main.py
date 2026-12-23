@@ -1,10 +1,10 @@
 """
-In-process startup tests for the --headless branch of main.py.
+In-process startup tests of main.py.
 
 main.py runs its startup code under `if __name__ == "__main__"`, so it is executed with
 runpy here. The miner's network entry points (Twitch.run/shutdown/save) are stubbed, so the
-tests exercise argument parsing, headless logging setup, the HeadlessGUIManager wiring and
-the exit paths without touching Twitch or creating a Tk window.
+tests exercise argument parsing, headless logging setup, the wiring of both
+interfaces and the exit paths without touching Twitch or opening a window.
 """
 from __future__ import annotations
 
@@ -12,10 +12,16 @@ import sys
 import logging
 import runpy
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 
+import cache
+import dialogs
+import constants
+import settings as settings_module
 import twitch as twitch_module
+from webui import WebUI
 from exceptions import CaptchaRequired
 from headless import HeadlessGUIManager, status_logger
 
@@ -158,8 +164,6 @@ def test_headless_abbreviated_flag_is_rejected(monkeypatch, stub_twitch, capsys)
 
 
 def test_headless_settings_error_goes_to_stderr_not_messagebox(monkeypatch, stub_twitch, capsys):
-    import settings as settings_module
-
     def broken_init(self, args):
         raise ValueError("broken settings.json")
 
@@ -181,3 +185,51 @@ def test_lock_file_error_is_not_hidden(monkeypatch, stub_twitch):
     with pytest.raises(PermissionError):
         runpy.run_path(str(MAIN), run_name="__main__")
     assert stub_twitch.get("run") is None
+
+
+# without --headless
+
+@pytest.fixture
+def show_error(monkeypatch):
+    show_error = MagicMock(name="show_error")
+    monkeypatch.setattr(dialogs, "show_error", show_error)
+    return show_error
+
+
+@pytest.fixture
+def built(monkeypatch, tmp_path):
+    # the pages don't have to be built for these tests
+    (tmp_path / "index.html").touch()
+    monkeypatch.setattr(constants, "WEB_PATH", tmp_path)
+    monkeypatch.setattr(cache, "CACHE_PATH", tmp_path / "cache")
+    monkeypatch.setattr(cache, "CACHE_DB", tmp_path / "cache" / "mapping.json")
+
+
+@pytest.mark.parametrize("args", [(), ("--new-ui",), ("--new-ui", "--tray")])
+def test_web_interface_is_the_default(monkeypatch, stub_twitch, built, args):
+    async def dismissed(self):
+        pass
+
+    monkeypatch.setattr(WebUI, "wait_until_dismissed", dismissed)
+    # --new-ui is still a part of older shortcuts and autostart entries
+    assert run_main(monkeypatch, *args).code == 0
+    assert stub_twitch["gui_types"] == [WebUI]
+
+
+def test_wrong_arguments_are_shown(monkeypatch, stub_twitch, show_error):
+    assert run_main(monkeypatch, "--unknown").code == 2
+    assert "--unknown" in show_error.call_args.args[1]
+
+
+def test_missing_pages_are_shown(monkeypatch, stub_twitch, show_error, tmp_path):
+    monkeypatch.setattr(constants, "WEB_PATH", tmp_path)
+    assert run_main(monkeypatch).code == 2
+    assert "frontend/README.md" in show_error.call_args.args[1]
+
+
+def test_broken_settings_are_shown(monkeypatch, stub_twitch, show_error, built):
+    monkeypatch.setattr(
+        settings_module.Settings, "__init__", MagicMock(side_effect=ValueError("broken"))
+    )
+    assert run_main(monkeypatch).code == 4
+    assert "broken" in show_error.call_args.args[1]

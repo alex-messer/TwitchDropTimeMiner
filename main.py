@@ -14,7 +14,6 @@ if __name__ == "__main__":
         sys.exit(window.run())
 
     import io
-    import os
     import signal
     import asyncio
     import logging
@@ -35,7 +34,8 @@ if __name__ == "__main__":
     from version import __version__
     from exceptions import CaptchaRequired
     from headless import attach_headless_stdout
-    from utils import lock_file, resource_path
+    from utils import lock_file
+    from dialogs import show_error
     from constants import (
         LOGGING_LEVELS, SELF_PATH, FILE_FORMATTER, OUTPUT_FORMATTER, LOG_PATH, LOCK_PATH, WEB_PATH
     )
@@ -51,14 +51,8 @@ if __name__ == "__main__":
     if sys.version_info < (3, 10):
         raise RuntimeError("Python 3.10 or higher is required")
 
-    # Suppress X11 Input Method registration on Linux to prevent 
-    # XWayland/Mutter lockups during heavy Tkinter layout updates.
-    if sys.platform.startswith("linux") and "XMODIFIERS" not in os.environ:
-        os.environ["XMODIFIERS"] = "@im=none"
-
-    # --headless can't be read via args.headless yet (parsing happens below, and the
-    # dummy Tk root used for the argparse error messagebox has to exist - or not - before
-    # that). A plain sys.argv scan is enough for this one early decision.
+    # --headless can't be read via args.headless yet, because the parser itself has messages
+    # to show. A plain sys.argv scan is enough for this one early decision.
     HEADLESS = "--headless" in sys.argv[1:]
 
     class Parser(argparse.ArgumentParser):
@@ -77,7 +71,7 @@ if __name__ == "__main__":
                 if HEADLESS:
                     sys.stderr.write(self._message.getvalue())
                 else:
-                    messagebox.showerror("Argument Parser Error", self._message.getvalue())
+                    show_error(SELF_PATH.stem, self._message.getvalue())
 
     class ParsedArgs(argparse.Namespace):
         _verbose: int
@@ -86,7 +80,6 @@ if __name__ == "__main__":
         log: bool
         tray: bool
         dump: bool
-        new_ui: bool
         headless: bool
 
         # TODO: replace int with union of literal values once typeshed updates
@@ -117,20 +110,8 @@ if __name__ == "__main__":
 
     # handle input parameters
     # NOTE: parser output is shown via message box (skipped entirely in --headless)
-    # we also need a dummy invisible window for the parser
-    if not HEADLESS:
-        import tkinter as tk
-        from tkinter import messagebox
-        from gui import set_root_icon
-
-        root = tk.Tk()
-        root.overrideredirect(True)
-        root.withdraw()
-        set_root_icon(root, resource_path("icons/pickaxe.ico"))
-        root.update()
     # allow_abbrev=False: otherwise argparse accepts e.g. "--headl" as "--headless" while the
-    # HEADLESS sys.argv pre-scan above only matches the exact spelling, leaving the Tk root
-    # creation path active on a headless run
+    # HEADLESS sys.argv pre-scan above only matches the exact spelling
     parser = Parser(
         SELF_PATH.name,
         description="A program that allows you to mine timed drops on Twitch.",
@@ -141,9 +122,9 @@ if __name__ == "__main__":
     parser.add_argument("--tray", action="store_true")
     parser.add_argument("--log", action="store_true")
     parser.add_argument("--dump", action="store_true")
-    interface = parser.add_mutually_exclusive_group()
-    interface.add_argument("--headless", action="store_true")
-    interface.add_argument("--new-ui", action="store_true")
+    parser.add_argument("--headless", action="store_true")
+    # does nothing anymore, but is still a part of existing shortcuts and autostart entries
+    parser.add_argument("--new-ui", action="store_true", help=argparse.SUPPRESS)
     # undocumented debug args
     parser.add_argument(
         "--debug-ws", dest="_debug_ws", action="store_true", help=argparse.SUPPRESS
@@ -152,7 +133,7 @@ if __name__ == "__main__":
         "--debug-gql", dest="_debug_gql", action="store_true", help=argparse.SUPPRESS
     )
     args = parser.parse_args(namespace=ParsedArgs())
-    if args.new_ui and not WEB_PATH.joinpath("index.html").exists():
+    if not args.headless and not WEB_PATH.joinpath("index.html").exists():
         parser.error("the web interface has to be built first, see frontend/README.md")
     # load settings
     try:
@@ -163,15 +144,11 @@ if __name__ == "__main__":
                 f"There was an error while loading the settings file:\n\n{traceback.format_exc()}"
             )
         else:
-            messagebox.showerror(
+            show_error(
                 "Settings error",
                 f"There was an error while loading the settings file:\n\n{traceback.format_exc()}"
             )
         sys.exit(4)
-    # dummy window isn't needed anymore
-    if not HEADLESS:
-        root.destroy()
-        del root
     # get rid of unneeded objects
     del parser
 
@@ -196,7 +173,7 @@ if __name__ == "__main__":
             handler.setFormatter(FILE_FORMATTER)
             logger.addHandler(handler)
         if settings.headless:
-            # normally console output goes through GUIManager's Tk widget (Unicode-safe) -
+            # normally console output goes to the log of the interface (Unicode-safe) -
             # headless writes straight to the OS stdout stream instead, which on Windows
             # defaults to cp1252 and mangles non-ASCII text (translated strings, game
             # names, etc.); force UTF-8 so headless output is actually legible
@@ -204,7 +181,7 @@ if __name__ == "__main__":
                 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             except AttributeError:
                 pass
-            # GUIManager.print() shows status unconditionally in its console tab, bypassing
+            # WebUI.print() shows status unconditionally in its log, bypassing
             # the logger entirely; headless status goes through headless.status_logger instead,
             # so -v verbosity doesn't hide it on stdout
             attach_headless_stdout(logger, sys.stdout, OUTPUT_FORMATTER)
@@ -214,10 +191,8 @@ if __name__ == "__main__":
         exit_status = 0
         if settings.headless:
             from headless import HeadlessGUIManager as create_ui
-        elif settings.new_ui:
-            from webui import WebUI as create_ui
         else:
-            from gui import GUIManager as create_ui
+            from webui import WebUI as create_ui
         client = Twitch(settings, create_ui)
         loop = asyncio.get_running_loop()
         if sys.platform == "linux":

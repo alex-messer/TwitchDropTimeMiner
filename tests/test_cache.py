@@ -12,8 +12,6 @@ from PIL import Image
 import cache
 from utils import json_load, json_save
 
-SIZE = (20, 20)
-
 
 def png(color: tuple[int, int, int]) -> bytes:
     buffer = io.BytesIO()
@@ -57,12 +55,11 @@ def test_images_are_downloaded_in_parallel(make_cache, twitch):
 
     async def main():
         images = make_cache()
-        return await asyncio.gather(*(images.get(url, SIZE) for url in twitch.images))
+        return await asyncio.gather(*(images.get_path(url) for url in twitch.images))
 
     results = asyncio.run(main())
     assert twitch.peak == cache.ImageCache.MAX_PARALLEL
-    assert [image.getpixel((0, 0)) for _, image in results] == [(i, 0, 0) for i in range(40)]
-    assert all(image.size == SIZE for _, image in results)
+    assert [path.read_bytes() for path in results] == list(twitch.images.values())
 
 
 def test_same_url_is_downloaded_once(make_cache, twitch):
@@ -70,11 +67,11 @@ def test_same_url_is_downloaded_once(make_cache, twitch):
 
     async def main():
         images = make_cache()
-        return await asyncio.gather(*(images.get("url", SIZE) for _ in range(5)))
+        return await asyncio.gather(*(images.get_path("url") for _ in range(5)))
 
     results = asyncio.run(main())
     assert twitch.requests == ["url"]
-    assert len({img_hash for img_hash, _ in results}) == 1
+    assert len(set(results)) == 1
 
 
 def test_images_are_reused_after_restart(make_cache, twitch):
@@ -82,11 +79,11 @@ def test_images_are_reused_after_restart(make_cache, twitch):
 
     async def main():
         images = make_cache()
-        await images.get("url", SIZE)
+        await images.get_path("url")
         images.save()
-        return await make_cache().get("url", SIZE)
+        return await make_cache().get_path("url")
 
-    assert asyncio.run(main())[1].getpixel((0, 0)) == (1, 2, 3)
+    assert asyncio.run(main()).read_bytes() == png((1, 2, 3))
     assert twitch.requests == ["url"]
 
 
@@ -96,11 +93,11 @@ def test_similar_images_are_not_mixed_up(make_cache, twitch):
 
     async def main():
         images = make_cache()
-        return await images.get("red", SIZE), await images.get("blue", SIZE)
+        return await images.get_path("red"), await images.get_path("blue")
 
-    (_, red), (_, blue) = asyncio.run(main())
-    assert red.getpixel((0, 0)) == (255, 0, 0)
-    assert blue.getpixel((0, 0)) == (0, 0, 255)
+    red, blue = asyncio.run(main())
+    assert red.read_bytes() == twitch.images["red"]
+    assert blue.read_bytes() == twitch.images["blue"]
 
 
 def test_failed_download_is_retried(make_cache, twitch):
@@ -108,12 +105,12 @@ def test_failed_download_is_retried(make_cache, twitch):
 
     async def main():
         images = make_cache()
-        assert await images.get("url", SIZE) is None
+        assert await images.get_path("url") is None
         assert len(twitch.requests) == 3
         twitch.images["url"] = png((1, 2, 3))
-        return await images.get("url", SIZE)
+        return await images.get_path("url")
 
-    assert asyncio.run(main())[1].getpixel((0, 0)) == (1, 2, 3)
+    assert asyncio.run(main()).read_bytes() == png((1, 2, 3))
 
 
 @pytest.mark.parametrize("data", [None, b"not an image"])
@@ -122,26 +119,10 @@ def test_unusable_image_is_not_cached(make_cache, twitch, data):
 
     async def main():
         images = make_cache()
-        assert await images.get("url", SIZE) is None
+        assert await images.get_path("url") is None
         return images
 
     assert asyncio.run(main())._hashes == {}
-
-
-def test_broken_file_is_downloaded_again(make_cache, twitch, tmp_path):
-    twitch.images = {"url": png((1, 2, 3))}
-
-    async def main():
-        images = make_cache()
-        await images.get("url", SIZE)
-        images.save()
-        (tmp_path / images._hashes["url"]["hash"]).write_bytes(b"broken")
-        assert (await make_cache().get("url", SIZE))[1].getpixel((0, 0)) == (1, 2, 3)
-        # the file on the disk has to be repaired as well
-        return await make_cache().get("url", SIZE)
-
-    assert asyncio.run(main())[1].getpixel((0, 0)) == (1, 2, 3)
-    assert len(twitch.requests) == 2
 
 
 def test_files_of_older_versions_are_dropped(make_cache, tmp_path):

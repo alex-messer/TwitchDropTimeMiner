@@ -6,7 +6,6 @@ import logging
 from time import time
 from copy import deepcopy
 from itertools import chain
-from functools import partial
 from dataclasses import dataclass
 from collections import abc, deque, OrderedDict
 from datetime import datetime, timedelta, timezone
@@ -495,11 +494,6 @@ class Twitch:
             # prevent state changing once we switch to exit state
             self._state = state
         self._state_change.set()
-
-    def state_change(self, state: State) -> abc.Callable[[], None]:
-        # this is identical to change_state, but defers the call
-        # perfect for GUI usage
-        return partial(self.change_state, state)
 
     def close(self):
         """

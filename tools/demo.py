@@ -199,7 +199,7 @@ def use_folder(folder: Path) -> None:
 
 
 def make_settings(**args: Any) -> settings_module.Settings:
-    defaults = {"tray": False, "new_ui": True, "headless": False, "logging_level": 0}
+    defaults = {"tray": False, "headless": False, "logging_level": 0}
     parsed_args = SimpleNamespace(**{**defaults, **args})
     return settings_module.Settings(parsed_args)  # type: ignore[arg-type]
 
