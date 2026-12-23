@@ -1696,9 +1696,14 @@ class Twitch:
             ]
         )
         fetched_data: dict[str, JsonType] = {
-            (campaign_data := response_json["data"]["user"]["dropCampaign"])["id"]: campaign_data
+            campaign_data["id"]: campaign_data
             for response_json in response_list
+            if (campaign_data := (response_json["data"]["user"] or {}).get("dropCampaign"))
         }
+        # without the details a campaign can't be used, it's tried again with the next reload
+        for campaign_id in campaign_ids.keys() - fetched_data.keys():
+            logger.warning(f"Skipping campaign {campaign_id}: Twitch sent no details")
+            del campaign_ids[campaign_id]
         return self._merge_data(campaign_ids, fetched_data)
 
     async def fetch_inventory(self) -> None:
@@ -1847,15 +1852,15 @@ class Twitch:
             )
         except GQLException as exc:
             raise MinerException(f"Game: {game.slug}") from exc
-        if "game" in response["data"]:
-            return [
-                Channel.from_directory(
-                    self, stream_channel_data["node"], drops_enabled=drops_enabled
-                )
-                for stream_channel_data in response["data"]["game"]["streams"]["edges"]
-                if stream_channel_data["node"]["broadcaster"] is not None
-            ]
-        return []
+        game_data: JsonType | None = response["data"].get("game")
+        if game_data is None:
+            logger.warning(f"Twitch doesn't know the game: {game.slug}")
+            return []
+        return [
+            Channel.from_directory(self, stream_channel_data["node"], drops_enabled=drops_enabled)
+            for stream_channel_data in game_data["streams"]["edges"]
+            if stream_channel_data["node"]["broadcaster"] is not None
+        ]
 
     async def bulk_check_online(self, channels: abc.Iterable[Channel]):
         """
@@ -1900,7 +1905,9 @@ class Twitch:
                 for coro in asyncio.as_completed(available_gql_tasks):
                     response_list = await coro
                     for response_json in response_list:
-                        available_info: JsonType = response_json["data"]["channel"]
+                        available_info: JsonType | None = response_json["data"]["channel"]
+                        if available_info is None:
+                            continue
                         acl_available_drops_map[int(available_info["id"])] = (
                             available_info["viewerDropCampaigns"] or []
                         )
