@@ -39,3 +39,7 @@ node_modules
 .coverage
 coverage.json
 .worktrees/
+
+# Accounts, see docs/multiple-accounts.md
+/accounts.json
+/accounts/
