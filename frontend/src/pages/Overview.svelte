@@ -95,6 +95,7 @@
 
     <section class="card">
       <h2 class="muted">{store.text('gui.web.up_next')}</h2>
+      <p class="muted small">{store.text('gui.web.up_next_hint')}</p>
       <ol>
         {#each next as campaign (campaign.id)}
           <li>
