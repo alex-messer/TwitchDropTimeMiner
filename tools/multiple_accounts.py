@@ -77,11 +77,16 @@ def stop(processes: dict[str, subprocess.Popen[bytes]]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Starts the miner once for every account.")
+    parser = argparse.ArgumentParser(
+        description="Starts the miner once for every account.",
+        epilog="Everything after -- is passed on to the application.",
+    )
     parser.add_argument("accounts", type=Path, help="the file with the accounts")
     parser.add_argument("--app", type=Path, default=MAIN_PATH, help="the packaged application")
-    parser.add_argument("arguments", nargs="*", help="passed on to the application, after --")
-    args = parser.parse_args()
+    # NOTE: before Python 3.12, argparse can't handle -- after an option
+    arguments = sys.argv[1:]
+    split_at = arguments.index("--") if "--" in arguments else len(arguments)
+    args = parser.parse_args(arguments[:split_at])
     try:
         accounts = load_accounts(args.accounts)
     except (OSError, ValueError) as exc:
@@ -92,7 +97,7 @@ def main() -> int:
     processes: dict[str, subprocess.Popen[bytes]] = {}
     try:
         for name, folder in accounts.items():
-            processes[name] = start(args.app.resolve(), args.arguments, name, folder)
+            processes[name] = start(args.app.resolve(), arguments[split_at + 1:], name, folder)
         return 0 if wait(processes) else 1
     except KeyboardInterrupt:
         stop(processes)
