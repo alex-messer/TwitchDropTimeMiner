@@ -101,7 +101,8 @@ class FollowerTracker:
         async def load_points(channel: Channel) -> None:
             async with semaphore:
                 points = await self._get_points(channel)
-            self._update_points(channel, points)
+            if points is not None:
+                self._update_points(channel, points)
 
         tasks = [asyncio.create_task(load_points(channel)) for channel in channels]
         try:
@@ -118,7 +119,7 @@ class FollowerTracker:
             now = datetime.now().strftime("%H:%M:%S")
             self._view.set_status(_("gui", "followers", "last_updated").format(time=now))
 
-    async def _get_points(self, channel: Channel) -> int:
+    async def _get_points(self, channel: Channel) -> int | None:
         if self._twitch.settings.autoclaim_points:
             stats = self._twitch.points_stats.get(channel.id)
             if stats is not None and stats.balance > 0:

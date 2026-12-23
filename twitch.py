@@ -1142,18 +1142,21 @@ class Twitch:
             params["after"] = cursor
         return channels
 
-    async def get_points_context(self, channel_login: str) -> tuple[int, str | None]:
+    async def get_points_context(self, channel_login: str) -> tuple[int | None, str | None]:
+        """
+        Returns the balance and the ID of an available claim. Both are None if they're unknown.
+        """
         try:
             response = await self.gql_request(
                 GQL_QUERIES["ChannelPointsContext"].with_variables({"channelLogin": channel_login})
             )
         except Exception:
-            return 0, None
+            return None, None
         channel = ((response.get("data") or {}).get("community") or {}).get("channel") or {}
         points = ((channel.get("self") or {}).get("communityPoints")) or {}
         balance = points.get("balance")
         if not isinstance(balance, int):
-            return 0, None
+            return None, None
         return balance, (points.get("availableClaim") or {}).get("id")
 
     async def claim_points(
@@ -1242,7 +1245,8 @@ class Twitch:
                         watch_failed += 1
                 if autoclaim_points:
                     balance, claim_id = await self.get_points_context(channel._login)
-                    stats.balance = balance
+                    if balance is not None:
+                        stats.balance = balance
                     if claim_id is not None:
                         await self.claim_points(channel.id, claim_id)
             if extend_streaks and follower_channels:

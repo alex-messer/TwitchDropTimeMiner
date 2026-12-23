@@ -328,3 +328,28 @@ def test_canceled_waiting_leaves_nothing_behind(run):
         assert len(asyncio.all_tasks()) == before
 
     run(scenario)
+
+
+@pytest.mark.parametrize("context", [
+    GQLException("failed"),
+    [{"data": {"community": None}}],
+])
+def test_points_are_unknown_after_an_error(run, monkeypatch, context):
+    monkeypatch.setattr(twitch_module, "STREAK_INTERVAL", twitch_module.timedelta(0))
+
+    async def scenario(client):
+        client.settings.extend_streaks = False
+        client.settings.autoclaim_points = True
+        client.gql_request = AsyncMock(side_effect=context)
+        assert await client.get_points_context("someone") == (None, None)
+        # the last known balance stays
+        client.points_stats[1] = twitch_module.ChannelPointsStats(balance=5000)
+        client.get_points_context = AsyncMock(return_value=(None, None))
+        client.get_followed_live_channels = AsyncMock(return_value=[live_channel(client)])
+        task = asyncio.create_task(client._watchtime_loop())
+        while client.get_points_context.await_count < 2:
+            await asyncio.sleep(0)
+        assert client.points_stats[1].balance == 5000
+        task.cancel()
+
+    run(scenario)

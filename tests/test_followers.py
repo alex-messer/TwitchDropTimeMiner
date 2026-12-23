@@ -177,3 +177,34 @@ def test_refresh_shows_api_error(twitch, view, tracker):
 
     assert view.status == "Twitch API 401: nope"
     assert not view.rows
+
+
+def test_unknown_points_keep_the_last_ones(twitch, view, tracker):
+    points = iter([5000, None, 5010])
+
+    async def get_points(login):
+        return next(points)
+
+    setup_twitch(twitch, ["alice"], get_points)
+    asyncio.run(tracker.refresh())
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].points == 5000
+    assert view.rows["alice"].change is None
+    assert view.rows["alice"].earned == 0
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].change == 10
+    assert view.rows["alice"].earned == 10
+
+
+def test_points_are_only_earned_after_they_are_known(twitch, view, tracker):
+    points = iter([None, 5000])
+
+    async def get_points(login):
+        return next(points)
+
+    setup_twitch(twitch, ["alice"], get_points)
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].points is None
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].points == 5000
+    assert view.rows["alice"].earned == 0
