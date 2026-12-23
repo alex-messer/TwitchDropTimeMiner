@@ -114,3 +114,49 @@ def test_channel_without_available_drops_is_kept(run):
         assert channel.online and not channel.drops_enabled
 
     run(scenario)
+
+
+def test_refused_stream_token_is_a_channel_problem(run):
+    async def scenario(client):
+        answer(client, {"errors": [{"message": "failed integrity check"}], "data": None})
+        with pytest.raises(WatchError, match="failed integrity check"):
+            await live_channel(client).send_watch()
+
+    run(scenario)
+
+
+def test_invalid_login_is_not_a_channel_problem(run):
+    async def scenario(client):
+        answer(client, {"error": "Unauthorized", "status": 401, "message": "token is invalid"})
+        with pytest.raises(GQLException, match="Unauthorized"):
+            await live_channel(client).send_watch()
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("context", [
+    {"data": {"currentUser": None}},
+    {"data": {"currentUser": {"dropCurrentSession": None}}},
+])
+def test_missing_progress_does_not_end_the_watching(run, monkeypatch, context):
+    async def scenario(client):
+        channel = MagicMock(spec=Channel, id=1, online=True, send_watch=AsyncMock())
+        channel.name = "someone"
+        client.gql_request = AsyncMock(return_value=context)
+        slept = asyncio.Event()
+
+        async def watch_sleep(delay):
+            slept.set()
+            await asyncio.sleep(3600)
+
+        client._watch_sleep = watch_sleep
+        monkeypatch.setattr(twitch_module, "time", itertools.count(step=100).__next__)
+        client.watch(channel)
+        task = asyncio.create_task(client._watch_loop())
+        waiting = asyncio.create_task(slept.wait())
+        await asyncio.wait([task, waiting], return_when=asyncio.FIRST_COMPLETED)
+        assert not task.done(), task.exception()
+        client.gql_request.assert_awaited_once()
+        task.cancel()
+
+    run(scenario)

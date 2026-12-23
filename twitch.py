@@ -24,6 +24,7 @@ from notifications import Event, notify
 from exceptions import (
     ExitRequest,
     GQLException,
+    GQLRequestRefused,
     ReloadRequest,
     WatchError,
     LoginException,
@@ -923,6 +924,15 @@ class Twitch:
         with suppress(asyncio.TimeoutError):
             await asyncio.wait_for(self._watching_restart.wait(), timeout=delay)
 
+    async def _get_current_drop(self, channel: Channel) -> JsonType | None:
+        """
+        Returns the progress Twitch has counted on the channel, or None if there isn't any.
+        """
+        context = await self.gql_request(
+            GQL_QUERIES["CurrentDrop"].with_variables({"channelID": str(channel.id)})
+        )
+        return (context["data"]["currentUser"] or {}).get("dropCurrentSession")
+
     @task_wrapper(critical=True)
     async def _watch_loop(self) -> NoReturn:
         interval: float = WATCH_INTERVAL.total_seconds()
@@ -956,14 +966,7 @@ class Twitch:
 
                 # Solution 1: use GQL to query for the currently mined drop status
                 try:
-                    context = await self.gql_request(
-                        GQL_QUERIES["CurrentDrop"].with_variables(
-                            {"channelID": str(channel.id)}
-                        )
-                    )
-                    drop_data: JsonType | None = (
-                        context["data"]["currentUser"]["dropCurrentSession"]
-                    )
+                    drop_data = await self._get_current_drop(channel)
                 except GQLException:
                     drop_data = None
                 if drop_data is not None:
@@ -1406,14 +1409,7 @@ class Twitch:
             await asyncio.sleep(4)
             if watching_channel is not None:
                 for attempt in range(8):
-                    context = await self.gql_request(
-                        GQL_QUERIES["CurrentDrop"].with_variables(
-                            {"channelID": str(watching_channel.id)}
-                        )
-                    )
-                    drop_data: JsonType | None = (
-                        context["data"]["currentUser"]["dropCurrentSession"]
-                    )
+                    drop_data = await self._get_current_drop(watching_channel)
                     if drop_data is None or drop_data["dropID"] != drop.id:
                         break
                     await asyncio.sleep(2)
@@ -1652,7 +1648,7 @@ class Twitch:
                         raise GQLException(response_json['errors'])
                 # Other error handling
                 elif "error" in response_json:
-                    raise GQLException(
+                    raise GQLRequestRefused(
                         f"{response_json['error']}: {response_json['message']}"
                     )
                 if force_retry:

@@ -13,7 +13,9 @@ import aiohttp
 from yarl import URL
 
 from utils import Game, json_minify, isonow
-from exceptions import WatchError, MinerException, RequestException
+from exceptions import (
+    GQLException, GQLRequestRefused, WatchError, MinerException, RequestException
+)
 from constants import CALL, GQL_QUERIES, ONLINE_DELAY, URLType, GQLQuery
 
 if TYPE_CHECKING:
@@ -119,9 +121,15 @@ class Stream:
         if self._stream_url is not None:
             return self._stream_url
         # get the stream playback access token from GQL
-        playback_token_response: JsonType = await self.channel._twitch.gql_request(
-            GQL_QUERIES["PlaybackAccessToken"].with_variables({"login": self.channel._login})
-        )
+        try:
+            playback_token_response: JsonType = await self.channel._twitch.gql_request(
+                GQL_QUERIES["PlaybackAccessToken"].with_variables({"login": self.channel._login})
+            )
+        except GQLRequestRefused:
+            # this isn't about the channel, skipping it would only hide the problem
+            raise
+        except GQLException as exc:
+            raise WatchError(f"Twitch gave no access to the stream: {exc}") from exc
         token_data: JsonType | None = (
             playback_token_response["data"]["streamPlaybackAccessToken"]
         )
