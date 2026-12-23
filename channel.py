@@ -13,7 +13,7 @@ import aiohttp
 from yarl import URL
 
 from utils import Game, json_minify, isonow
-from exceptions import SpadeUrlError, MinerException, RequestException
+from exceptions import WatchError, MinerException, RequestException
 from constants import CALL, GQL_QUERIES, ONLINE_DELAY, URLType, GQLQuery
 
 if TYPE_CHECKING:
@@ -122,7 +122,11 @@ class Stream:
         playback_token_response: JsonType = await self.channel._twitch.gql_request(
             GQL_QUERIES["PlaybackAccessToken"].with_variables({"login": self.channel._login})
         )
-        token_data: JsonType = playback_token_response["data"]["streamPlaybackAccessToken"]
+        token_data: JsonType | None = (
+            playback_token_response["data"]["streamPlaybackAccessToken"]
+        )
+        if token_data is None:
+            raise WatchError("Twitch gave no access to the stream")
         token_value = token_data["value"]
         token_signature = token_data["signature"]
         # using the token, query Twitch for a list of all available stream qualities
@@ -151,10 +155,12 @@ class Stream:
                     self.channel.set_offline()
                 return None
             # pick the last URL from the list, usually with the lowest quality stream
-            self._stream_url = cast(URLType, URL(available_qualities.strip().split("\n")[-1]))
-        except (aiohttp.InvalidURL, ValueError):
-            self.channel._twitch.print(available_qualities)
-            raise
+            stream_url = URL(available_qualities.strip().split("\n")[-1])
+            if not stream_url.is_absolute():
+                raise ValueError("The list of qualities has no stream URL")
+            self._stream_url = cast(URLType, stream_url)
+        except (aiohttp.InvalidURL, ValueError) as exc:
+            raise WatchError("Twitch returned no stream URL") from exc
         return self._stream_url
 
 
@@ -317,13 +323,13 @@ class Channel:
         if not match:
             match = re.search(SETTINGS_PATTERN, streamer_html, re.I)
             if not match:
-                raise SpadeUrlError("Error while spade_url extraction: step #1")
+                raise WatchError("Error while spade_url extraction: step #1")
             streamer_settings = match.group(1)
             async with self._twitch.request("GET", streamer_settings) as response2:
                 settings_js: str = await response2.text(encoding="utf8")
             match = re.search(SPADE_PATTERN, settings_js, re.I)
             if not match:
-                raise SpadeUrlError("Error while spade_url extraction: step #2")
+                raise WatchError("Error while spade_url extraction: step #2")
         return URLType(match.group(1))
 
     def _check_drops_enabled(self, available_drops: list[JsonType]) -> bool:
@@ -431,19 +437,16 @@ class Channel:
         if needs_display:
             self.display()
 
-    # NOTE: This is currently unused.
-    async def _send_watch_playlist(self) -> bool:
+    async def _get_chunk_urls(self) -> list[URLType]:
         """
-        This performs a HEAD request on the stream's current playlist,
-        to simulate watching the stream.
-        Optimally, send every ~20 seconds to advance drops.
+        Returns the parts of the stream that are available right now, from the oldest one.
         """
         if self._stream is None:
-            return False
+            return []
         # get the stream url
         stream_url = await self._stream.get_stream_url()
         if stream_url is None:
-            return False
+            return []
         # fetch a list of chunks available to download for the stream
         # NOTE: the CDN is configured to forcibly disconnect shortly after serving the list,
         # if we don't do it yourselves. Lets help it by actually doing it ourselves instead.
@@ -452,7 +455,9 @@ class Channel:
         ) as chunks_response:
             if chunks_response.status >= 400:
                 # if the stream goes OFFLINE, trying to get a list of chunks returns a 404
-                return False
+                # NOTE: the URL also expires, so get a new one the next time
+                self._stream._stream_url = None
+                return []
             available_chunks: str = await chunks_response.text()
         # the response may contain some invalid JSON with duplicate double quotes
         # in the value strings: we need to get rid of them by removing the "url" key entirely
@@ -470,21 +475,33 @@ class Channel:
                 available_json = available_json[0]
             if "error" in available_json:
                 logger.error(f"Send watch error: \"{available_json['error']}\"")
-            return False
-        # the list contains ~10-13 chunks of the stream at 2s intervals,
-        # pick the last chunk URL available. Ensure it's not the end-of-stream tag,
-        # otherwise use the 2nd to last line.
-        chunks_list: list[str] = available_chunks.strip().split("\n")
-        selected_chunk: str = chunks_list[-1]
-        if selected_chunk == "#EXT-X-ENDLIST":
-            selected_chunk = chunks_list[-2]
-        stream_chunk_url: URLType = URLType(selected_chunk)
-        # sending a HEAD request is enough to advance the drops,
+            return []
+        return [
+            URLType(line) for line in available_chunks.splitlines() if line.startswith("http")
+        ]
+
+    async def _watch_chunks(self, chunk_urls: list[URLType]) -> bool:
+        # sending HEAD requests is enough to advance the drops,
         # without downloading the actual stream data
-        async with self._twitch.request("HEAD", stream_chunk_url) as head_response:
-            return head_response.status == 200
+        for chunk_url in chunk_urls:
+            async with self._twitch.request("HEAD", chunk_url) as response:
+                if response.status != 200:
+                    return False
+        return bool(chunk_urls)
 
     async def send_watch(self) -> bool:
+        """
+        Simulates watching the stream. Optimally, send every ~20 seconds to advance drops.
+
+        Twitch counts the time only if all parts of the stream are requested.
+        """
+        return await self._watch_chunks(await self._get_chunk_urls())
+
+    async def _send_watch_playlist(self) -> bool:
+        # the latest part only, because this is used for many channels at once
+        return await self._watch_chunks((await self._get_chunk_urls())[-1:])
+
+    async def _send_watch_spade(self) -> bool:
         if self._stream is None:
             return False
         if self._spade_url is None:

@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 import twitch as twitch_module
-from channel import Channel
+from channel import Channel, Stream
 from constants import ClientType, State
 from exceptions import ExitRequest, MinerException
 from twitch import Twitch
@@ -91,6 +91,58 @@ def test_access_token_is_found_in_the_address(address, access_token):
     assert find_access_token(address) == access_token
 
 
+PLAYLIST = "#EXTM3U\nhttps://cdn.test/1.ts\n#EXTINF:2\nhttps://cdn.test/2.ts\n#EXT-X-ENDLIST"
+
+
+def live_channel(client):
+    channel = Channel(client, id=1, login="someone")
+    channel._stream = Stream(channel, id=1, game=None, viewers=1, title="")
+    channel._stream._stream_url = "https://cdn.test/list.m3u8"
+    return channel
+
+
+def test_watching_requests_every_part_of_the_stream(run):
+    async def scenario(client):
+        requested = answer(client, (200, PLAYLIST), (200, ""), (200, ""))
+        assert await live_channel(client).send_watch() is True
+        assert requested == [
+            "https://cdn.test/list.m3u8", "https://cdn.test/1.ts", "https://cdn.test/2.ts"
+        ]
+
+    run(scenario)
+
+
+def test_watch_streaks_request_the_latest_part_only(run):
+    async def scenario(client):
+        requested = answer(client, (200, PLAYLIST), (200, ""))
+        assert await live_channel(client)._send_watch_playlist() is True
+        assert requested == ["https://cdn.test/list.m3u8", "https://cdn.test/2.ts"]
+
+    run(scenario)
+
+
+@pytest.mark.parametrize("responses", [
+    [(200, "#EXTM3U")],
+    [(200, PLAYLIST), (200, ""), (403, "")],
+])
+def test_watching_fails_without_all_parts(run, responses):
+    async def scenario(client):
+        answer(client, *responses)
+        assert await live_channel(client).send_watch() is False
+
+    run(scenario)
+
+
+def test_expired_stream_url_is_replaced(run):
+    async def scenario(client):
+        channel = live_channel(client)
+        answer(client, (404, ""))
+        assert await channel.send_watch() is False
+        assert channel._stream._stream_url is None
+
+    run(scenario)
+
+
 @pytest.mark.parametrize("link", [
     'src="https://assets.example.test/config/settings.0123456789abcdef0123456789abcdef.js"',
     'href="https://assets.example.test/config/settings.tachyon.starshot.json"',
@@ -108,26 +160,28 @@ def test_spade_url_is_found_through_the_settings(run, link):
 
 
 def test_watch_streaks_continue_every_minute(run, monkeypatch):
-    monkeypatch.setattr(twitch_module, "WATCH_INTERVAL", timedelta(0))
+    monkeypatch.setattr(twitch_module, "STREAK_INTERVAL", timedelta(0))
 
     async def scenario(client):
         channel = watchable_channel(client, 1)
         client.get_followed_live_channels = AsyncMock(return_value=[channel])
         task = asyncio.create_task(client._watchtime_loop())
-        await wait_for(lambda: task.done() or channel.send_watch.await_count >= 2)
+        await wait_for(lambda: task.done() or channel._send_watch_playlist.await_count >= 2)
         assert not task.done(), task.exception()
         task.cancel()
 
     run(scenario)
 
 
-def test_channel_without_a_spade_url_is_skipped(run):
+def test_channel_without_a_stream_url_is_skipped(run):
     async def scenario(client):
         broken, working = watchable_channel(client, 1), watchable_channel(client, 2)
-        real = Channel(client, id=1, login="broken")
-        real._stream = MagicMock(name="stream")
+        real = live_channel(client)
+        real._stream._stream_url = None
         broken.send_watch.side_effect = real.send_watch
-        answer(client, (200, "<html></html>"))
+        client.gql_request = AsyncMock(
+            return_value={"data": {"streamPlaybackAccessToken": None}}
+        )
         client.watch(broken)
         task = asyncio.create_task(client._watch_loop())
         await wait_for(lambda: task.done() or client._state is State.CHANNEL_SWITCH)

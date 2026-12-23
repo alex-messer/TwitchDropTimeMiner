@@ -25,7 +25,7 @@ from exceptions import (
     ExitRequest,
     GQLException,
     ReloadRequest,
-    SpadeUrlError,
+    WatchError,
     LoginException,
     MinerException,
     RequestInvalid,
@@ -51,6 +51,7 @@ from constants import (
     MAX_CHANNELS,
     GQL_QUERIES,
     WATCH_INTERVAL,
+    STREAK_INTERVAL,
     State,
     ClientType,
     PriorityMode,
@@ -887,19 +888,19 @@ class Twitch:
                 self.stop_watching()
                 continue
             # logger.log(CALL, f"Sending watch payload to: {channel.name}")
+            last_sent: float = time()
             try:
                 succeeded: bool = await channel.send_watch()
-            except SpadeUrlError as exc:
+            except WatchError as exc:
                 logger.error(f"Skipping channel {channel.name}: {exc}")
                 self._unwatchable.add(channel.id)
                 self.stop_watching()
                 self.change_state(State.CHANNEL_SWITCH)
                 continue
-            last_sent: float = time()
             if not succeeded:
                 logger.log(CALL, f"Watch requested failed for channel: {channel.name}")
-            # wait ~20 seconds for a progress update
-            await asyncio.sleep(20)
+            # wait ~15 seconds for a progress update
+            await asyncio.sleep(max(15 - (time() - last_sent), 0))
             if self.countdown.almost_done:
                 # If the previous update was more than ~60s ago, and the progress tracker
                 # isn't counting down anymore, that means Twitch has temporarily
@@ -1121,7 +1122,7 @@ class Twitch:
     async def _watchtime_loop(self) -> None:
         follower_channels: dict[int, Channel] = {}
         while True:
-            await asyncio.sleep(WATCH_INTERVAL.total_seconds())
+            await asyncio.sleep(STREAK_INTERVAL.total_seconds())
             extend_streaks: bool = self.settings.extend_streaks
             autoclaim_points: bool = self.settings.autoclaim_points
             if not (extend_streaks or autoclaim_points):
@@ -1169,7 +1170,7 @@ class Twitch:
                     elif channel._stream is not None:
                         channel._stream._stream_url = None
                     spade_ok = await _watch(
-                        "Spade", channel.send_watch(), channel.name
+                        "Spade", channel._send_watch_spade(), channel.name
                     )
                     if spade_ok:
                         spade_count += 1
