@@ -36,8 +36,8 @@ app_name: str = "Twitch Drops Miner"
 
 # (source_path, dest_path, required)
 to_add: list[tuple[Path, str, bool]] = [
-    # the web interface, without it --new-ui isn't available
-    (Path("frontend/build"), "frontend/build", False),
+    # the web interface
+    (Path("frontend/build"), "frontend/build", True),
     # icon files
     (Path("icons/pickaxe.ico"), "./icons", True),
     (Path("icons/active.ico"), "./icons", True),
@@ -63,7 +63,6 @@ for source_path, dest_path, required in to_add:
 hooksconfig: dict[str, Any] = {}
 binaries: list[tuple[Path, str]] = []
 hiddenimports: list[str] = [
-    "PIL._tkinter_finder",
     "setuptools._distutils.log",
     "setuptools._distutils.dir_util",
     "setuptools._distutils.file_util",
@@ -135,6 +134,8 @@ a = Analysis(
     binaries=binaries,
     hooksconfig=hooksconfig,
     hiddenimports=hiddenimports,
+    # Pillow has optional support for it
+    excludes=["tkinter"],
 )
 
 # Exclude unneeded Linux libraries (supports globbing)

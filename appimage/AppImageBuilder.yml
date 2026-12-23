@@ -9,15 +9,6 @@ script:
   - mkdir -p "$BUILD_DIR" "$TARGET_APPDIR"
   - cd "$BUILD_DIR"
 
-  # Build a recent version of libXft first. This fixes an issue where the app won't start with libXft 2.3.3 if an emoji font is installed on the system.
-  - curl -fL https://xorg.freedesktop.org/releases/individual/lib/libXft-2.3.9.tar.xz -o libXft.tar.xz
-  - sha256sum libXft.tar.xz
-  - tar xvf libXft.tar.xz
-  - cd libXft-*
-  - ./configure --prefix="$TARGET_APPDIR/usr" --disable-static
-  - make -j$(nproc)
-  - make install-strip
-
   # Package the app.
   - mkdir -p "$TARGET_APPDIR"/usr/{src,share/icons/hicolor/128x128/apps}
   - cp -r "$SOURCE_DIR/../lang" "$SOURCE_DIR/../icons" "$SOURCE_DIR"/../*.py "$TARGET_APPDIR/usr/src"
@@ -65,7 +56,7 @@ AppDir:
     include:
       - gir1.2-ayatanaappindicator3-0.1
       - gir1.2-webkit2-4.1
-      - python3-tk
+      - python3
 
     exclude:
       - adwaita-icon-theme
@@ -95,7 +86,7 @@ AppDir:
       - libtiff5
       - libtinfo6
       - libwebp6
-      - libxft2 # We'll ship our own, updated version of this library.
+      - libxft2
       - mime-support
       - readline-common
       - tzdata
@@ -111,11 +102,6 @@ AppDir:
       - usr/bin/pygettext3*
       - usr/include
       - usr/lib/binfmt.d
-      - usr/lib/blt2.5
-      - usr/lib/libBLTlite.2.5*
-      # The next 2 files come from our own build of libXft, and they can be removed.
-      - usr/lib/libXft.la
-      - usr/lib/pkgconfig
       - usr/lib/python3
       - usr/lib/python3.11
       - usr/lib/python3*/pydoc_data
@@ -153,11 +139,8 @@ AppDir:
     env:
       PATH: '${APPDIR}/usr/bin:${PATH}'
       PYTHONHOME: '${APPDIR}/usr'
-      PYTHONPATH: '${APPDIR}/usr/lib/python3.10/tkinter:${APPDIR}/usr/lib/python3.10/site-packages'
+      PYTHONPATH: '${APPDIR}/usr/lib/python3.10/site-packages'
       APPDIR_LIBRARY_PATH: '${APPDIR}/usr/lib:${APPDIR}/usr/lib/{{ARCH}}-linux-gnu:${APPDIR}/lib/{{ARCH}}-linux-gnu'
-      TCL_LIBRARY: '${APPDIR}/usr/share/tcltk/tcl8.6'
-      TK_LIBRARY: '${APPDIR}/usr/lib/tcltk/{{ARCH}}-linux-gnu/tk8.6'
-      TKPATH: '${APPDIR}/usr/lib/tcltk/{{ARCH}}-linux-gnu/tk8.6'
 
 AppImage:
   arch: '{{ARCH}}'
