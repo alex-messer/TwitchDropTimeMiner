@@ -67,6 +67,12 @@ class WebsocketClosed(RequestException):
         self.received: bool = received
 
 
+class SpadeUrlError(MinerException):
+    """
+    Raised when the URL for the watch events of a channel can't be found.
+    """
+
+
 class LoginException(RequestException):
     """
     Raised when an exception occurs during login phase.
