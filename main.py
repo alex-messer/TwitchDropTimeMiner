@@ -32,7 +32,6 @@ if __name__ == "__main__":
     from twitch import Twitch
     from settings import Settings
     from version import __version__
-    from exceptions import CaptchaRequired
     from headless import attach_headless_stdout
     from utils import lock_file
     from dialogs import show_error
@@ -201,10 +200,6 @@ if __name__ == "__main__":
             loop.add_signal_handler(signal.SIGTERM, lambda *_: client.request_close())
         try:
             await client.run()
-        except CaptchaRequired:
-            exit_status = 1
-            client.prevent_close()
-            client.print(_("error", "captcha"))
         except Exception:
             exit_status = 1
             client.prevent_close()

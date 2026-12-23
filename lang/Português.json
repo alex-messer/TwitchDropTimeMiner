@@ -16,16 +16,9 @@
             "no_token": "Seu Token de autorização Twitch não foi encontrado",
             "closed_window": "O Google Chrome foi fechado antes da autenticação ser concluída."
         },
-        "error_code": "Código de erro do login: {error_code}",
-        "unexpected_content": "Ocorreu um erro inesperado, geralmente causado por redirecionamento de internet. Você precisa se autenticar para ter acesso à internet?",
-        "incorrect_login_pass": "Usuário e/ou senha incorreto(s)",
-        "incorrect_email_code": "Codigo de email incorreto",
-        "incorrect_twofa_code": "Codigo F2A incorreto",
-        "email_code_required": "Código no email necessário. Verifique sua caixa de entrada",
-        "twofa_code_required": "Token 2FA necessário."
+        "unexpected_content": "Ocorreu um erro inesperado, geralmente causado por redirecionamento de internet. Você precisa se autenticar para ter acesso à internet?"
     },
     "error": {
-        "captcha": "Seu login foi negado pelo CAPTCHA.\nPor favor tente em aproximadamente 12+ horas.",
         "site_down": "Twitch está fora do ar, tentando novamente em {seconds} segundos...",
         "no_connection": "Sem conexão com a TWITCH, reconectando em {seconds} segundos... ({url})"
     },

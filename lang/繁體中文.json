@@ -16,16 +16,9 @@
             "login_to_complete": "請再次點擊登入按鈕來完成登入。",
             "no_token": "無法獲取權杖。",
             "closed_window": "Chrome 視窗在登入步驟完成之前被關閉。"
-        },
-        "error_code": "登入錯誤代碼：{error_code}",
-        "incorrect_login_pass": "使用者名稱或密碼錯誤。",
-        "incorrect_email_code": "電子郵件驗證碼錯誤。",
-        "incorrect_twofa_code": "2FA 驗證碼不正確。",
-        "email_code_required": "需要電子郵件驗證碼，請查看您的電子郵件信箱。",
-        "twofa_code_required": "需要 2FA 驗證碼。"
+        }
     },
     "error": {
-        "captcha": "您的登入被 CAPTCHA 拒絕，請於12小時後重試。",
         "site_down": "Twitch 網頁目前無法開啟，將在 {seconds} 秒後重試…",
         "no_connection": "無法連接到 Twitch，將在 {seconds} 秒後重試… ({url})"
     },

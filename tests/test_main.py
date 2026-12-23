@@ -22,7 +22,6 @@ import constants
 import settings as settings_module
 import twitch as twitch_module
 from webui import WebUI
-from exceptions import CaptchaRequired
 from headless import HeadlessGUIManager, status_logger
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -106,16 +105,6 @@ def test_headless_run_with_fatal_error_exits_one(monkeypatch, stub_twitch, caplo
     assert exc.code == 1
     messages = [r.getMessage() for r in caplog.records]
     assert any("Fatal error encountered" in m for m in messages)
-
-
-def test_headless_run_with_captcha_exits_one(monkeypatch, stub_twitch, caplog):
-    async def captcha(self):
-        raise CaptchaRequired()
-
-    monkeypatch.setattr(twitch_module.Twitch, "run", captcha)
-    with caplog.at_level(logging.INFO, logger=status_logger.name):
-        exc = run_main(monkeypatch, "--headless")
-    assert exc.code == 1
 
 
 def test_headless_run_with_log_writes_file_handler(monkeypatch, stub_twitch):

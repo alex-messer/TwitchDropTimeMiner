@@ -16,16 +16,9 @@
             "login_to_complete": "Completa la procedura di login manualmente premendo nuovamente il pulsante Login.",
             "no_token": "Nessun token di autorizzazione trovato.",
             "closed_window": "La finestra di Chrome è stata chiusa prima che la procedura di login potesse completarsi."
-        },
-        "error_code": "Codice di errore del login: {error_code}",
-        "incorrect_login_pass": "Nome utente o password errati.",
-        "incorrect_email_code": "Codice email errato.",
-        "incorrect_twofa_code": "Codice 2FA errato.",
-        "email_code_required": "Codice email richiesto. Controlla la tua email.",
-        "twofa_code_required": "Token 2FA richiesto."
+        }
     },
     "error": {
-        "captcha": "Il tuo tentativo di login è stato negato da CAPTCHA.\nRiprova tra 12+ ore.",
         "site_down": "Twitch è irraggiungibile, riprovo tra {seconds} secondi...",
         "no_connection": "Impossibile connettersi a Twitch, riprovo tra {seconds} secondi... ({url})"
     },

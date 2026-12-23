@@ -9,7 +9,7 @@ import pytest
 
 import twitch as twitch_module
 from constants import MAX_RESTARTS, State
-from exceptions import CaptchaRequired, LoginException
+from exceptions import LoginException
 from notifications import Event
 from twitch import Twitch
 from utils import task_wrapper
@@ -94,10 +94,9 @@ def test_old_restarts_do_not_count(run, monkeypatch):
     run(scenario)
 
 
-@pytest.mark.parametrize("error", [CaptchaRequired(), LoginException("no cookies.jar")])
-def test_problems_only_the_user_can_solve_do_not_restart(run, error):
+def test_problems_only_the_user_can_solve_do_not_restart(run):
     async def scenario(client):
-        started = sessions(client, error)
+        started = sessions(client, LoginException("no cookies.jar"))
         with pytest.raises(LoginException):
             await client.run()
         assert started.await_count == 1
