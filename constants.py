@@ -137,6 +137,7 @@ PING_TIMEOUT = timedelta(seconds=10)
 ONLINE_DELAY = timedelta(seconds=120)
 WATCH_INTERVAL = timedelta(seconds=20)
 STREAK_INTERVAL = timedelta(seconds=59)
+WATCH_TIMEOUT = 30  # seconds, for everything that has to be requested to watch a channel once
 # Automatic restarts: more of them than this within the window end the application
 MAX_RESTARTS = 5
 RESTART_WINDOW = timedelta(minutes=10)

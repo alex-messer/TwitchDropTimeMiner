@@ -54,6 +54,7 @@ from constants import (
     GQL_QUERIES,
     RESTART_DELAY,
     RESTART_WINDOW,
+    WATCH_TIMEOUT,
     WATCH_INTERVAL,
     STREAK_INTERVAL,
     State,
@@ -537,9 +538,12 @@ class Twitch:
         tasks = [asyncio.ensure_future(coro), asyncio.ensure_future(self.close_requested.wait())]
         done: set[asyncio.Task[Any]]
         pending: set[asyncio.Task[Any]]
-        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-        for task in pending:
-            task.cancel()
+        try:
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            # NOTE: this does nothing for the tasks that are done
+            for task in tasks:
+                task.cancel()
         if self.close_requested.is_set():
             raise ExitRequest()
         return await next(iter(done))
@@ -953,7 +957,10 @@ class Twitch:
             # logger.log(CALL, f"Sending watch payload to: {channel.name}")
             last_sent: float = time()
             try:
-                succeeded: bool = await channel.send_watch()
+                # NOTE: requests are repeated for as long as the server has problems
+                succeeded: bool = await asyncio.wait_for(channel.send_watch(), WATCH_TIMEOUT)
+            except asyncio.TimeoutError:
+                succeeded = False
             except WatchError as exc:
                 logger.error(f"Skipping channel {channel.name}: {exc}")
                 self._unwatchable.add(channel.id)
@@ -1206,9 +1213,10 @@ class Twitch:
             follower_channels = current
             async def _watch(signal: str, coro: abc.Awaitable[bool], channel_name: str) -> bool:
                 try:
-                    return await coro
+                    return await asyncio.wait_for(coro, WATCH_TIMEOUT)
                 except Exception as exc:
-                    logger.log(CALL, f"{signal} watch failed for {channel_name}: {exc}")
+                    error = f"{type(exc).__name__}: {exc}"
+                    logger.log(CALL, f"{signal} watch failed for {channel_name}: {error}")
                     return False
 
             playlist_count: int = 0

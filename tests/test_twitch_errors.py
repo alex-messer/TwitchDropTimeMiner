@@ -253,3 +253,78 @@ def test_exit_wins_over_everything(run):
         assert len(fetched) == 1
 
     run(scenario)
+
+
+def broken_server(client):
+    """Every address with "broken" in it answers with an error, all others work."""
+    requested = []
+
+    async def request(method, url, **kwargs):
+        requested.append(str(url))
+        status = 503 if "broken" in str(url) else 204 if method == "POST" else 200
+        return MagicMock(
+            status=status, read=AsyncMock(), text=AsyncMock(return_value="https://cdn.test/1.ts")
+        )
+
+    client._session = SimpleNamespace(
+        closed=False, timeout=aiohttp.ClientTimeout(total=1), request=request
+    )
+    return requested
+
+
+def test_broken_channel_does_not_hold_up_the_streaks_of_others(run, monkeypatch, caplog):
+    monkeypatch.setattr(twitch_module, "STREAK_INTERVAL", twitch_module.timedelta(0))
+    monkeypatch.setattr(twitch_module, "WATCH_TIMEOUT", 0.05)
+
+    async def scenario(client):
+        requested = broken_server(client)
+        channels = [live_channel(client, 1, "broken"), live_channel(client, 2, "working")]
+        for channel in channels:
+            channel._stream._stream_url = f"https://cdn.test/{channel._login}.m3u8"
+            channel._spade_url = f"https://spade.test/{channel._login}"
+        client.get_followed_live_channels = AsyncMock(return_value=channels)
+        task = asyncio.create_task(client._watchtime_loop())
+        while "https://spade.test/working" not in requested:
+            await asyncio.sleep(0.01)
+        task.cancel()
+        await asyncio.wait([task])
+        assert "https://cdn.test/working.m3u8" in requested
+
+    with caplog.at_level(1, logger="TwitchDrops"):
+        run(scenario)
+    assert "Playlist watch failed for broken" in caplog.text
+
+
+def test_broken_stream_does_not_hold_up_the_watching(run, monkeypatch):
+    monkeypatch.setattr(twitch_module, "WATCH_TIMEOUT", 0.05)
+
+    async def scenario(client):
+        broken_server(client)
+        channel = live_channel(client)
+        channel._stream._stream_url = "https://cdn.test/broken.m3u8"
+        client.watch(channel)
+        failed = asyncio.Event()
+        client._get_current_drop = AsyncMock(side_effect=lambda channel: failed.set())
+        monkeypatch.setattr(twitch_module, "time", itertools.count(step=100).__next__)
+        task = asyncio.create_task(client._watch_loop())
+        await failed.wait()
+        await asyncio.sleep(0)
+        assert not task.done(), task.exception()
+        # it's tried again, since the server may recover
+        assert client.watching_channel.get_with_default(None) is channel
+        task.cancel()
+
+    run(scenario)
+
+
+def test_canceled_waiting_leaves_nothing_behind(run):
+    async def scenario(client):
+        before = len(asyncio.all_tasks())
+        waiting = asyncio.create_task(client.coro_unless_closed(asyncio.sleep(3600)))
+        await asyncio.sleep(0)
+        waiting.cancel()
+        await asyncio.wait([waiting])
+        await asyncio.sleep(0)
+        assert len(asyncio.all_tasks()) == before
+
+    run(scenario)
