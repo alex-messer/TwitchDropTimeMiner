@@ -25,19 +25,6 @@ IS_PACKAGED = hasattr(sys, "_MEIPASS") or IS_APPIMAGE
 # logging special levels
 CALL: int = logging.INFO - 1
 logging.addLevelName(CALL, "CALL")
-# site-packages venv path changes depending on the system platform
-if sys.platform == "win32":
-    SYS_SITE_PACKAGES = "Lib/site-packages"
-else:
-    # On Linux, the site-packages path includes a versioned 'pythonX.Y' folder part
-    # The Lib folder is also spelled in lowercase: 'lib'
-    version_info = sys.version_info
-    SYS_SITE_PACKAGES = f"lib/python{version_info.major}.{version_info.minor}/site-packages"
-# scripts venv path changes depending on the system platform
-if sys.platform == "win32":
-    SYS_SCRIPTS = "Scripts"
-else:
-    SYS_SCRIPTS = "bin"
 
 
 def _resource_path(relative_path: Path | str) -> Path:
@@ -91,10 +78,6 @@ else:
     if SELF_PATH.stem == "pyinstaller":
         SELF_PATH = Path(__file__).with_name("main.py").resolve()
 WORKING_DIR = SELF_PATH.parent
-# Development paths
-VENV_PATH = Path(WORKING_DIR, "env")
-SITE_PACKAGES_PATH = Path(VENV_PATH, SYS_SITE_PACKAGES)
-SCRIPTS_PATH = Path(VENV_PATH, SYS_SCRIPTS)
 # Translations path
 # NOTE: These don't have to be available to the end-user, so the path points to the internal dir
 LANG_PATH = _resource_path("lang")
@@ -117,7 +100,7 @@ SNAPSHOT_PATH = Path(DATA_DIR, "state.json")
 # Typing
 JsonType = Dict[str, Any]
 URLType = NewType("URLType", str)
-GQLOperation: TypeAlias = "GQLQuery | GQLPersistedQuery"
+GQLOperation: TypeAlias = "GQLPersistedQuery"
 TopicProcess: TypeAlias = "abc.Callable[[int, JsonType], Any]"
 # Values
 MAX_INT = sys.maxsize
@@ -185,42 +168,6 @@ class ClientType:
             "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
         ),
     )
-    MOBILE_WEB = ClientInfo(
-        URL("https://m.twitch.tv"),
-        "r8s4dac0uhzifbpu9sjdiwzctle17ff",
-        [
-            # Chrome versioning is done fully on android only,
-            # other platforms only use the major version
-            (
-                "Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; SM-A205U) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; SM-A102U) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; SM-G960U) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; SM-N960U) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; LM-Q720) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-            (
-                "Mozilla/5.0 (Linux; Android 16; LM-X420) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/138.0.7204.158 Mobile Safari/537.36"
-            ),
-        ]
-    )
     ANDROID_APP = ClientInfo(
         URL("https://www.twitch.tv"),
         "kd1unb4b3q4t58fwlpcbzcbnm76a8fp",
@@ -255,14 +202,6 @@ class ClientType:
             ),
         ]
     )
-    SMARTBOX = ClientInfo(
-        URL("https://android.tv.twitch.tv"),
-        "ue6666qo983tsx6so1t0vnawi233wa",
-        (
-            "Mozilla/5.0 (Linux; Android 7.1; Smart Box C1) AppleWebKit/537.36 "
-            "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-        ),
-    )
 
 
 class State(Enum):
@@ -280,20 +219,6 @@ class PriorityMode(Enum):
     PRIORITY_ONLY = 0
     ENDING_SOONEST = 1
     LOW_AVBL_FIRST = 2
-
-
-class GQLQuery(JsonType):
-    def __init__(self, query: str, g64data: str):
-        super().__init__(
-            query=query,
-            variables={
-                "input": {
-                    "data": g64data,
-                    "repository": "twilight",
-                    "encoding": "GZIP_B64",
-                }
-            }
-        )
 
 
 class GQLPersistedQuery(JsonType):
@@ -433,31 +358,6 @@ GQL_QUERIES: dict[str, GQLPersistedQuery] = {
                 "requestID": "JIRA-VXP-2397",
             },
             "sortTypeIsRecency": False,
-        },
-    ),
-    "SlugRedirect": GQLPersistedQuery(  # can be used to turn game name -> game slug
-        "DirectoryGameRedirect",
-        "1f0300090caceec51f33c5e20647aceff9017f740f223c3c532ba6fa59f6b6cc",
-        variables={
-            "name": ...,  # game name
-        },
-    ),
-    "NotificationsView": GQLPersistedQuery(  # unused, triggers notifications "update-summary"
-        "OnsiteNotifications_View",
-        "e8e06193f8df73d04a1260df318585d1bd7a7bb447afa058e52095513f2bfa4f",
-        variables={
-            "input": {},
-        },
-    ),
-    "NotificationsList": GQLPersistedQuery(  # unused
-        "OnsiteNotifications_ListNotifications",
-        "11cdb54a2706c2c0b2969769907675680f02a6e77d8afe79a749180ad16bfea6",
-        variables={
-            "cursor": "",
-            "displayType": "VIEWER",
-            "language": "en",
-            "limit": 10,
-            "shouldLoadLastBroadcast": False,
         },
     ),
     "NotificationsDelete": GQLPersistedQuery(

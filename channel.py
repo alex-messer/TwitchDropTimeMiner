@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import re
-import gzip
 import json
 import asyncio
 import logging
 from base64 import b64encode
-from functools import cached_property
 from typing import Any, SupportsInt, cast, TYPE_CHECKING
 
 import aiohttp
@@ -16,7 +14,7 @@ from utils import Game, json_minify, isonow
 from exceptions import (
     GQLException, GQLRequestRefused, WatchError, MinerException, RequestException
 )
-from constants import CALL, GQL_QUERIES, ONLINE_DELAY, URLType, GQLQuery
+from constants import CALL, GQL_QUERIES, ONLINE_DELAY, URLType
 
 if TYPE_CHECKING:
     from twitch import Twitch
@@ -73,18 +71,6 @@ class Stream:
         return {
             "data": (b64encode(json_minify(self._watch_payload).encode("utf8"))).decode("utf8")
         }
-
-    @cached_property
-    def gql_payload(self) -> GQLQuery:
-        return GQLQuery(
-            (
-                "\n mutation SendEvents($input: SendSpadeEventsInput!) "
-                "{\n sendSpadeEvents(input: $input) {\n statusCode\n}\n}\n"
-            ),
-            b64encode(
-                gzip.compress(json_minify(self._watch_payload).encode("utf8"))
-            ).decode("utf8")
-        )
 
     @classmethod
     def from_get_stream(cls, channel: Channel, channel_data: JsonType) -> Stream:
@@ -519,15 +505,5 @@ class Channel:
                 "POST", self._spade_url, data=self._stream.spade_payload
             ) as response:
                 return response.status == 204
-        except RequestException:
-            return False
-
-    # NOTE: This is currently unused.
-    async def _send_watch_gql(self) -> bool:
-        if self._stream is None:
-            return False
-        try:
-            watch_response = await self._twitch.gql_request(self._stream.gql_payload)
-            return watch_response["data"]["sendSpadeEvents"]["statusCode"] == 204
         except RequestException:
             return False

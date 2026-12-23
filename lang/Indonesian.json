@@ -10,12 +10,6 @@
         "no_campaign": "Tidak ada kampanye aktif yang bisa ditambang. Menunggu kampanye aktif..."
     },
     "login": {
-        "chrome": {
-            "startup": "Membuka Chrome",
-            "login_to_complete": "Selesaikan prosedur koneksi secara manual dengan menekan tombol Connection (Koneksi) sekali lagi..",
-            "no_token": "Token otorisasi tidak dapat ditemukan.",
-            "closed_window": "Jendela Chrome ditutup sebelum prosedur koneksi selesai."
-        },
         "unexpected_content": "Jenis konten yang tidak diharapkan yang dikembalikan, biasanya karena pengalihan. Apakah Anda perlu tersambung untuk mengakses Internet ?"
     },
     "error": {
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Keluaran",
         "status": {
-            "name": "Status",
             "idle": "Tidak aktif",
             "exiting": "Keluar...",
             "terminated": "Diakhiri",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Menambahkan daftar kampanye ke inventaris... {counter}"
         },
         "tabs": {
-            "main": "Umum",
-            "inventory": "Inventaris",
             "settings": "Parameter",
             "help": "Bantuan"
         },
@@ -49,16 +40,10 @@
             "quit": "Keluar"
         },
         "login": {
-            "name": "Formulir masuk",
-            "labels": "Status :\nID Pengguna :",
             "logged_in": "Online",
             "logged_out": "Terputus",
             "logging_in": "Koneksi dalam proses...",
             "required": "Diperlukan sambungan",
-            "request": "Silakan masuk untuk melanjutkan.",
-            "username": "Nama pengguna",
-            "password": "Kata sandi",
-            "twofa_code": "Kode 2FA (opsional)",
             "button": "Masuk"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Menyambungkan kembali..."
         },
         "progress": {
-            "name": "Perkembangan kampanye",
-            "drop": "Drop :",
-            "game": "Game",
-            "campaign": "Kampanye :",
-            "remaining": "{time} tersisa",
-            "drop_progress": "Perkembangan :",
-            "campaign_progress": "Perkembangan :"
+            "remaining": "{time} tersisa"
         },
         "channels": {
             "name": "Saluran",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Saring",
-                "show": "Tampilkan :",
                 "not_linked": "Non lié",
                 "upcoming": "Segera haidr",
                 "expired": "Kadaluarsa",
                 "excluded": "Dikecualikan",
-                "finished": "Selesai",
-                "refresh": "Muat ulang"
+                "finished": "Selesai"
             },
             "status": {
                 "linked": "Ditautkan ✔",
@@ -117,9 +94,7 @@
             "ends": "Akhir : {time}",
             "allowed_channels": "Saluran yang diperbolehkan :",
             "all_channels": "Semua",
-            "and_more": "dan {amount} yang lainnya...",
-            "percent_progress": "{percent} dari {minutes} menit",
-            "minutes_progress": "{minutes} menit"
+            "and_more": "dan {amount} yang lainnya..."
         },
         "settings": {
             "general": {

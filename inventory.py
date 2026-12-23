@@ -154,14 +154,6 @@ class BaseDrop:
     def update_claim(self, claim_id: str):
         self.claim_id = claim_id
 
-    async def generate_claim(self) -> None:
-        # claim IDs now appear to be constructed from other IDs we have access to
-        # Format: UserID#CampaignID#DropID
-        # NOTE: This marks a drop as a ready-to-claim, so we may want to later ensure
-        # its mining progress is finished first
-        auth_state = await self.campaign._twitch.get_auth()
-        self.claim_id = f"{auth_state.user_id}#{self.campaign.id}#{self.id}"
-
     def rewards_text(self, delim: str = ", ") -> str:
         return delim.join(benefit.name for benefit in self.benefits)
 
@@ -383,10 +375,6 @@ class DropsCampaign:
         return self._valid and datetime.now(timezone.utc) < self.starts_at
 
     @property
-    def expired(self) -> bool:
-        return not self._valid or self.ends_at <= datetime.now(timezone.utc)
-
-    @property
     def total_drops(self) -> int:
         return len(self.timed_drops)
 
@@ -401,10 +389,6 @@ class DropsCampaign:
         return any(
             benefit.type.is_badge_or_emote() for drop in self.drops for benefit in drop.benefits
         )
-
-    @property
-    def finished(self) -> bool:
-        return all(d.is_claimed or d.required_minutes <= 0 for d in self.drops)
 
     @property
     def claimed_drops(self) -> int:
@@ -460,9 +444,6 @@ class DropsCampaign:
                 )
             )
         )
-
-    def get_drop(self, drop_id: str) -> TimedDrop | None:
-        return self.timed_drops.get(drop_id)
 
     def preconditions_chain(self) -> set[str]:
         return set(

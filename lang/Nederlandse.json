@@ -10,12 +10,6 @@
         "no_campaign": "Geen actieve campagnes beschikbaar. Wachten op nieuwe campagne..."
     },
     "login": {
-        "chrome": {
-            "startup": "Chrome starten...",
-            "login_to_complete": "Druk nogmaals op Aanmelden om het aanmeldingsproces handmatig te voltooien.",
-            "no_token": "Er is geen autorisatietoken gevonden.",
-            "closed_window": "Het Chrome-venster werd gesloten voordat het inlogproces voltooid kon worden."
-        },
         "unexpected_content": "Onverwacht inhoudstype geretourneerd, meestal als gevolg van een omleiding.\nIs inloggen vereist voor toegang tot internet?"
     },
     "error": {
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Protocol",
         "status": {
-            "name": "Status",
             "idle": "Inactief",
             "exiting": "Beëindigd...",
             "terminated": "Geannuleerd",
@@ -37,8 +30,6 @@
             "adding_campaigns": "De campagnelijst toevoegen aan de inventaris... {counter}"
         },
         "tabs": {
-            "main": "Algemeen",
-            "inventory": "Inventaris",
             "settings": "Instellingen",
             "help": "Help"
         },
@@ -49,16 +40,10 @@
             "quit": "Sluiten"
         },
         "login": {
-            "name": "Login",
-            "labels": "Status:\nGebruiker ID:",
             "logged_in": "Ingelogd",
             "logged_out": "Uitgelogd",
             "logging_in": "Aanmelden...",
             "required": "Aanmelden vereist",
-            "request": "Log in om door te gaan.",
-            "username": "Gebruikersnaam",
-            "password": "Wachtwoord",
-            "twofa_code": "2FA Code (optioneel)",
             "button": "Aanmelden"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Opnieuw verbinden..."
         },
         "progress": {
-            "name": "Voortgang van de campagne",
-            "drop": "Drop:",
-            "game": "Spel:",
-            "campaign": "Campagne:",
-            "remaining": "{time} resterend",
-            "drop_progress": "Voortgang:",
-            "campaign_progress": "Voortgang:"
+            "remaining": "{time} resterend"
         },
         "channels": {
             "name": "Kanaal",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filter",
-                "show": "Weergeven:",
                 "linked": "Alleen gekoppelde",
                 "upcoming": "Verwacht",
                 "expired": "Verlopen",
                 "excluded": "Uitgesloten",
-                "finished": "Voltooid",
-                "refresh": "Vernieuwen"
+                "finished": "Voltooid"
             },
             "status": {
                 "linked": "Gekoppeld ✔",
@@ -117,9 +94,7 @@
             "ends": "Eindigt: {time}",
             "allowed_channels": "Toegestane kanalen:",
             "all_channels": "Alle",
-            "and_more": "en {amount} Andere...",
-            "percent_progress": "{percent} van {minutes} Minuten",
-            "minutes_progress": "{minutes} Minuten"
+            "and_more": "en {amount} Andere..."
         },
         "settings": {
             "general": {

@@ -10,13 +10,7 @@
     "no_campaign": "マイニングするドロップがないアクティブなキャンペーンはありません。アクティブなキャンペーンを待機中..."
   },
   "login": {
-    "unexpected_content": "予期しないコンテンツタイプが返されました。リダイレクトされたためかもしれません。インターネットアクセスのためにログインが必要ですか？",
-    "chrome": {
-      "startup": "Chromeを開いています...",
-      "login_to_complete": "ログインボタンを再度押して手動でログイン手続きを完了してください。",
-      "no_token": "認証トークンが見つかりませんでした。",
-      "closed_window": "ログイン手続きが完了する前にChromeウィンドウが閉じられました。"
-    }
+    "unexpected_content": "予期しないコンテンツタイプが返されました。リダイレクトされたためかもしれません。インターネットアクセスのためにログインが必要ですか？"
   },
   "error": {
     "site_down": "Twitchがダウンしています。{seconds}秒後に再試行します...",
@@ -25,7 +19,6 @@
   "gui": {
     "output": "出力",
     "status": {
-      "name": "ステータス",
       "idle": "アイドル",
       "exiting": "終了しています...",
       "terminated": "終了",
@@ -37,8 +30,6 @@
       "adding_campaigns": "キャンペーンをインベントリに追加中... {counter}"
     },
     "tabs": {
-      "main": "メイン",
-      "inventory": "インベントリ",
       "settings": "設定",
       "help": "ヘルプ"
     },
@@ -49,16 +40,10 @@
       "quit": "終了"
     },
     "login": {
-      "name": "ログインフォーム",
-      "labels": "ステータス：\nユーザーID：",
       "logged_in": "ログイン済み",
       "logged_out": "ログアウト済み",
       "logging_in": "ログイン中...",
       "required": "ログインが必要です",
-      "request": "続行するにはログインしてください。",
-      "username": "ユーザー名",
-      "password": "パスワード",
-      "twofa_code": "2段階認証コード（オプション）",
       "button": "ログイン"
     },
     "websocket": {
@@ -72,13 +57,7 @@
       "reconnecting": "再接続中..."
     },
     "progress": {
-      "name": "キャンペーン進行状況",
-      "drop": "ドロップ：",
-      "game": "ゲーム：",
-      "campaign": "キャンペーン：",
-      "remaining": "残り時間：{time}",
-      "drop_progress": "進行状況：",
-      "campaign_progress": "進行状況："
+      "remaining": "残り時間：{time}"
     },
     "channels": {
       "name": "チャンネル",
@@ -96,13 +75,11 @@
     "inventory": {
       "filter": {
         "name": "フィルター",
-        "show": "表示：",
         "not_linked": "リンクなし",
         "upcoming": "予定",
         "expired": "期限切れ",
         "excluded": "除外",
-        "finished": "終了",
-        "refresh": "更新"
+        "finished": "終了"
       },
       "status": {
         "linked": "リンク済み \u2714",
@@ -117,9 +94,7 @@
       "ends": "終了：{time}",
       "allowed_channels": "許可されたチャンネル：",
       "all_channels": "全て",
-      "and_more": "その他 {amount} 件...",
-      "percent_progress": "{minutes} 分のうち {percent}",
-      "minutes_progress": "{minutes} 分"
+      "and_more": "その他 {amount} 件..."
     },
     "settings": {
       "general": {

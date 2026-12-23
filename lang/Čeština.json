@@ -19,7 +19,6 @@
     "gui": {
         "output": "Výstup",
         "status": {
-            "name": "Status",
             "idle": "Dokončeno načítání",
             "exiting": "Ukončování...",
             "terminated": "Aplikace ukončena",
@@ -31,8 +30,6 @@
             "adding_campaigns": "Přidávám dropy... {counter}"
         },
         "tabs": {
-            "main": "Hlavní Panel",
-            "inventory": "Inventář",
             "settings": "Nastavení",
             "help": "Nápověda"
         },
@@ -43,16 +40,10 @@
             "quit": "Ukončit"
         },
         "login": {
-            "name": "Přihlášení k službě Twitch",
-            "labels": "Uživatelské ID:",
             "logged_in": "Přihlášeno",
             "logged_out": "Odhlášeno",
             "logging_in": "Přihlašování...",
             "required": "Potřebujete se nejdříve přihlásit",
-            "request": "Pro přístup je potřeba přihlášení",
-            "username": "Uživatelské Jméno",
-            "password": "Heslo",
-            "twofa_code": "2FA Kód",
             "button": "Přihlásit se"
         },
         "websocket": {
@@ -66,13 +57,7 @@
             "reconnecting": "Přepojování..."
         },
         "progress": {
-            "name": "Průběh Dropu",
-            "drop": "Drop Odměny:",
-            "game": "Hra:",
-            "campaign": "Kampaň:",
-            "remaining": "Zbývá {time}",
-            "drop_progress": "Průběh dropu:",
-            "campaign_progress": "Průběh kampaňe:"
+            "remaining": "Zbývá {time}"
         },
         "channels": {
             "name": "Název",
@@ -90,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtr",
-                "show": "Drop:",
                 "not_linked": "Nepropojeno",
                 "expired": "Ukončeno",
                 "excluded": "Vynecháno",
                 "upcoming": "Nadcházející",
-                "finished": "Dokončeno",
-                "refresh": "Obnovit"
+                "finished": "Dokončeno"
             },
             "status": {
                 "linked": "ŽIVĚ \u2714",
@@ -111,9 +94,7 @@
             "ends": "Začíná: {time}",
             "allowed_channels": "Povolené kanály:",
             "all_channels": "Všechny kanály",
-            "and_more": "Je tu {amount} ...",
-            "percent_progress": "{minutes} minut {percent}",
-            "minutes_progress": "{minutes} minut"
+            "and_more": "Je tu {amount} ..."
         },
         "settings": {
             "general": {

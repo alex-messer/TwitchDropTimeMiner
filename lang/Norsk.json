@@ -10,13 +10,7 @@
     "no_campaign": "Ingen aktive kampanjer å få belønninger fra. Venter på en aktiv kampanje..."
   },
   "login": {
-    "unexpected_content": "Uventet innholdstype returnert, vanligvis på grunn av omdirigering. Trenger du å logge inn for internettilgang?",
-    "chrome": {
-      "startup": "Åpner Chrome...",
-      "login_to_complete": "Fullfør innloggingen manuelt ved å trykke på Logg inn-knappen igjen.",
-      "no_token": "Ingen autorisasjonstoken ble funnet.",
-      "closed_window": "Chrome-vinduet ble lukket før innloggingen kunne fullføres."
-    }
+    "unexpected_content": "Uventet innholdstype returnert, vanligvis på grunn av omdirigering. Trenger du å logge inn for internettilgang?"
   },
   "error": {
     "site_down": "Twitch er nede, prøver igjen om {seconds} sekunder...",
@@ -25,7 +19,6 @@
   "gui": {
     "output": "Utdata",
     "status": {
-      "name": "Status",
       "idle": "Inaktiv",
       "exiting": "Avslutter...",
       "terminated": "Avsluttet",
@@ -37,8 +30,6 @@
       "adding_campaigns": "Legger til kampanjer i inventar... {counter}"
     },
     "tabs": {
-      "main": "Hoved",
-      "inventory": "Inventar",
       "settings": "Innstillinger",
       "help": "Hjelp"
     },
@@ -49,16 +40,10 @@
       "quit": "Avslutt"
     },
     "login": {
-      "name": "Innloggingsskjema",
-      "labels": "Status:\nBruker-ID:",
       "logged_in": "Logget inn",
       "logged_out": "Logget ut",
       "logging_in": "Logger inn...",
       "required": "Innlogging påkrevd",
-      "request": "Vennligst logg inn for å fortsette.",
-      "username": "Brukernavn",
-      "password": "Passord",
-      "twofa_code": "2FA-kode (valgfritt)",
       "button": "Logg inn"
     },
     "websocket": {
@@ -72,13 +57,7 @@
       "reconnecting": "Kobler til på nytt..."
     },
     "progress": {
-      "name": "Kampanjefremdrift",
-      "drop": "Drop:",
-      "game": "Spill:",
-      "campaign": "Kampanje:",
-      "remaining": "{time} gjenstår",
-      "drop_progress": "Fremdrift:",
-      "campaign_progress": "Fremdrift:"
+      "remaining": "{time} gjenstår"
     },
     "channels": {
       "name": "Kanaler",
@@ -96,13 +75,11 @@
     "inventory": {
       "filter": {
         "name": "Filter",
-        "show": "Vis:",
         "not_linked": "Ikke koblet",
         "upcoming": "Kommende",
         "expired": "Utløpt",
         "excluded": "Ekskludert",
-        "finished": "Fullført",
-        "refresh": "Oppdater"
+        "finished": "Fullført"
       },
       "status": {
         "linked": "Koblet ✔",
@@ -117,9 +94,7 @@
       "ends": "Slutter: {time}",
       "allowed_channels": "Tillatte kanaler:",
       "all_channels": "Alle",
-      "and_more": "og {amount} flere...",
-      "percent_progress": "{percent} av {minutes} minutter",
-      "minutes_progress": "{minutes} minutter"
+      "and_more": "og {amount} flere..."
     },
     "settings": {
       "general": {
@@ -133,7 +108,6 @@
       },
       "advanced": {
         "name": "Avansert",
-        "warning": "Advarsel!",
         "warning_text": "Disse alternativene vil føre til at utvinneren oppfører seg feil.\nHvis du opplever problemer, sørg for at alle disse alternativene er deaktivert.",
         "enable_badges_emotes": "Aktiver delvis støtte for merker og emotes: ",
         "available_drops_check": "Aktiver ekstra sjekk av tilgjengelige drops: "

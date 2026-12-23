@@ -10,13 +10,7 @@
         "no_campaign": "沒有可用於掉寶的活動，正在等待一個有效的掉寶活動…"
     },
     "login": {
-        "unexpected_content": "回傳的內容類型有誤，通常是由於被重新導向導致。您是否需要先設定 VPN 或登入到目前的網路？",
-        "chrome": {
-            "startup": "正在開啟 Chrome 視窗…",
-            "login_to_complete": "請再次點擊登入按鈕來完成登入。",
-            "no_token": "無法獲取權杖。",
-            "closed_window": "Chrome 視窗在登入步驟完成之前被關閉。"
-        }
+        "unexpected_content": "回傳的內容類型有誤，通常是由於被重新導向導致。您是否需要先設定 VPN 或登入到目前的網路？"
     },
     "error": {
         "site_down": "Twitch 網頁目前無法開啟，將在 {seconds} 秒後重試…",
@@ -25,7 +19,6 @@
     "gui": {
         "output": "輸出日誌",
         "status": {
-            "name": "狀態",
             "idle": "已完成獲取",
             "exiting": "正在退出…",
             "terminated": "已終止運行",
@@ -37,8 +30,6 @@
             "adding_campaigns": "將掉寶活動列表新增至庫存… {counter}"
         },
         "tabs": {
-            "main": "主視窗",
-            "inventory": "庫存",
             "settings": "設置",
             "help": "幫助"
         },
@@ -49,16 +40,10 @@
             "quit": "離開"
         },
         "login": {
-            "name": "登入 Twitch",
-            "labels": "狀態：\n用戶ID：",
             "logged_in": "已登入",
             "logged_out": "未登入",
             "logging_in": "正在登入…",
             "required": "需要登入",
-            "request": "請先登入以繼續。",
-            "username": "使用者名稱",
-            "password": "密碼",
-            "twofa_code": "2FA 驗證碼（選用）",
             "button": "登入"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "正在重新連接…"
         },
         "progress": {
-            "name": "掉寶活動進度",
-            "drop": "掉寶獎勵：",
-            "game": "遊戲：",
-            "remaining": "剩餘時間：{time}",
-            "campaign": "掉寶活動名稱：",
-            "drop_progress": "掉寶進度：",
-            "campaign_progress": "活動進度："
+            "remaining": "剩餘時間：{time}"
         },
         "channels": {
             "name": "活動頻道",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "過濾器",
-                "show": "掉寶活動：",
                 "not_linked": "未連結帳戶",
                 "expired": "已結束",
                 "excluded": "已排除的掉寶活動",
                 "upcoming": "即將開始",
-                "finished": "已完成",
-                "refresh": "重新整理"
+                "finished": "已完成"
             },
             "status": {
                 "linked": "已連結 \u2714",
@@ -117,9 +94,7 @@
             "ends": "結束時間：{time}",
             "allowed_channels": "參與活動的頻道：",
             "all_channels": "全部",
-            "and_more": "以及其他 {amount} 個…",
-            "percent_progress": "{minutes} 分鐘的 {percent}",
-            "minutes_progress": "{minutes} 分鐘"
+            "and_more": "以及其他 {amount} 個…"
         },
         "settings": {
             "general": {
@@ -133,7 +108,6 @@
             },
             "advanced": {
                 "name": "進階設定",
-                "warning": "警告！",
                 "warning_text": "啟用以下選項可能會導致應用程式運作異常。\n如果您遇到任何問題，請先停用以下所有選項。",
                 "enable_badges_emotes": "啟用對獲取徽章和表情掉寶的不完整支援：",
                 "available_drops_check": "啟用額外的掉寶可用性檢查："

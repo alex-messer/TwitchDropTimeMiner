@@ -10,13 +10,7 @@
         "no_campaign": "No se ha encontrado una campaña activa. \nEsperando una nueva campaña..."
     },
     "login": {
-        "unexpected_content": "Se produjo un error inesperado, \ngeneralmente debido a una redirección.\n¿Necesitas un VPN o iniciar sesión para acceder a internet?",
-        "chrome": {
-            "startup": "Iniciando Chrome...",
-            "login_to_complete": "Por favor, presione Iniciar sesión nuevamente para \ncompletar el inicio de sesión.",
-            "no_token": "No se pudo obtener un token de autorización.",
-            "closed_window": "La ventana de Chrome se cerró antes de que \nse completara el inicio de sesión."
-        }
+        "unexpected_content": "Se produjo un error inesperado, \ngeneralmente debido a una redirección.\n¿Necesitas un VPN o iniciar sesión para acceder a internet?"
     },
     "error": {
         "site_down": "Twitch no está disponible. \nIntente de nuevo en {seconds} segundos...",
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Registros",
         "status": {
-            "name": "Estado",
             "idle": "En espera...",
             "exiting": "Saliendo...",
             "terminated": "Aplicación suspendida.",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Agregando lista de campañas al inventario... {counter}"
         },
         "tabs": {
-            "main": "General",
-            "inventory": "Inventario",
             "settings": "Configuración",
             "help": "Ayuda"
         },
@@ -49,16 +40,10 @@
             "quit": "Salir"
         },
         "login": {
-            "name": "Inicio de sesión",
-            "labels": "Estado:\nUsuario:",
             "logged_in": "Conectado",
             "logged_out": "Desconectado",
             "logging_in": "Iniciando sesión...",
             "required": "Se requiere inicio de sesión",
-            "request": "Por favor, inicie sesión para continuar.",
-            "username": "Usuario",
-            "password": "Contraseña",
-            "twofa_code": "Token 2FA (opcional)",
             "button": "Iniciar sesión"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Reconectando..."
         },
         "progress": {
-            "name": "Progreso de la Campaña",
-            "drop": "Drop:",
-            "game": "Juego:",
-            "campaign": "Campaña:",
-            "remaining": "{time} restante",
-            "drop_progress": "Progreso:",
-            "campaign_progress": "Progreso:"
+            "remaining": "{time} restante"
         },
         "channels": {
             "name": "Canales",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtro de campañas",
-                "show": "Mostrar:",
                 "not_linked": "No enlazado",
                 "upcoming": "Próximas",
                 "expired": "Expiradas",
                 "excluded": "Excluidas",
-                "finished": "Completadas",
-                "refresh": "Actualizar"
+                "finished": "Completadas"
             },
             "status": {
                 "linked": "Vinculado ✔",
@@ -117,9 +94,7 @@
             "ends": "Termina: {time}",
             "allowed_channels": "Canales permitidos:",
             "all_channels": "Todos",
-            "and_more": "y {amount} más...",
-            "percent_progress": "{percent} de {minutes} minutos",
-            "minutes_progress": "{minutes} minutos"
+            "and_more": "y {amount} más..."
         },
         "settings": {
             "general": {
@@ -133,7 +108,6 @@
             },
             "advanced": {
                 "name": "Avanzado",
-                "warning": "¡Advertencia!",
                 "warning_text": "Estas opciones pueden causar un mal funcionamiento.\nSi experimenta algún problema, asegúrese de que todas estas opciones estén desactivadas.",
                 "enable_badges_emotes": "Habilitar soporte parcial para emblemas y emoticonos: ",
                 "available_drops_check": "Habilitar verificación adicional de drops disponibles: "

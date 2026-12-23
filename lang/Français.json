@@ -10,12 +10,6 @@
         "no_campaign": "Aucune campagne active pour laquelle miner des drops. En attente d'une campagne active..."
     },
     "login": {
-        "chrome": {
-            "startup": "Ouverture de Chrome",
-            "login_to_complete": "Terminez la procédure de connexion manuellement en appuyant à nouveau sur le bouton Connexion.",
-            "no_token": "Aucun jeton d'autorisation (authorization token) n'a pu être trouvé.",
-            "closed_window": "La fenêtre Chrome a été fermée avant la fin de la procédure de connexion."
-        },
         "unexpected_content": "Type de contenu inattendu renvoyé, généralement dû à une redirection. Avez-vous besoin de vous connecter pour accéder à Internet ?"
     },
     "error": {
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Sortie",
         "status": {
-            "name": "Etat",
             "idle": "Inactif",
             "exiting": "Sortie...",
             "terminated": "Terminé",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Ajout de la liste des campagnes à l'inventaire... {counter}"
         },
         "tabs": {
-            "main": "Général",
-            "inventory": "Inventaire",
             "settings": "Paramètres",
             "help": "Aide"
         },
@@ -49,16 +40,10 @@
             "quit": "Quitter"
         },
         "login": {
-            "name": "Formulaire de connexion",
-            "labels": "Statut :\nIdentifiant utilisateur :",
             "logged_in": "Connecté",
             "logged_out": "Déconnecté",
             "logging_in": "Connexion en cours...",
             "required": "Connexion requise",
-            "request": "Veuillez vous connecter pour continuer.",
-            "username": "Nom d'utilisateur",
-            "password": "Mot de passe",
-            "twofa_code": "Code 2FA (facultatif)",
             "button": "Se connecter"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Reconnexion..."
         },
         "progress": {
-            "name": "Progression de la campagne",
-            "drop": "Drop :",
-            "game": "Jeux :",
-            "campaign": "Campagne :",
-            "remaining": "{time} restant",
-            "drop_progress": "Avancement :",
-            "campaign_progress": "Avancement :"
+            "remaining": "{time} restant"
         },
         "channels": {
             "name": "Chaînes",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtre",
-                "show": "Afficher :",
                 "not_linked": "Non lié",
                 "upcoming": "À venir",
                 "expired": "Expiré",
                 "excluded": "Exclu",
-                "finished": "Terminé",
-                "refresh": "Actualiser"
+                "finished": "Terminé"
             },
             "status": {
                 "linked": "Lié ✔",
@@ -117,9 +94,7 @@
             "ends": "Fin : {time}",
             "allowed_channels": "Chaînes autorisées :",
             "all_channels": "Toutes",
-            "and_more": "et {amount} de plus...",
-            "percent_progress": "{percent} de {minutes} minutes",
-            "minutes_progress": "{minutes} minutes"
+            "and_more": "et {amount} de plus..."
         },
         "settings": {
             "general": {

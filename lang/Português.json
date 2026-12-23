@@ -10,12 +10,6 @@
         "no_campaign": "Sem campanhas ativas no momento para minerar. Esperando por uma campanha ativa..."
     },
     "login": {
-        "chrome": {
-            "startup": "Abrindo Google Chrome",
-            "login_to_complete": "Por Favor complete o login pela pagina web manualmente pressionando o botão Login novamente.",
-            "no_token": "Seu Token de autorização Twitch não foi encontrado",
-            "closed_window": "O Google Chrome foi fechado antes da autenticação ser concluída."
-        },
         "unexpected_content": "Ocorreu um erro inesperado, geralmente causado por redirecionamento de internet. Você precisa se autenticar para ter acesso à internet?"
     },
     "error": {
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Saída",
         "status": {
-            "name": "Status",
             "idle": "Em espera",
             "exiting": "Saindo",
             "terminated": "Finalizado",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Adicionando as campanhas para o sistema... {counter}"
         },
         "tabs": {
-            "main": "Tela Principal",
-            "inventory": "Inventario",
             "settings": "Configurações",
             "help": "Ajuda"
         },
@@ -49,16 +40,10 @@
             "quit": "Sair"
         },
         "login": {
-            "name": "Tela de login",
-            "labels": "Status:\nUser ID:",
             "logged_in": "Entrou",
             "logged_out": "Saiu",
             "logging_in": "Entrando...",
             "required": "Login necessário",
-            "request": "Por favor, entre para continuar.",
-            "username": "Usuário",
-            "password": "Senha",
-            "twofa_code": "Código 2FA (opcional)",
             "button": "Entrar"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Reconectando..."
         },
         "progress": {
-            "name": "Progresso da campanha",
-            "drop": "Drop:",
-            "game": "Jogo:",
-            "campaign": "Campanha:",
-            "remaining": "{time} restante",
-            "drop_progress": "Progresso:",
-            "campaign_progress": "Progresso:"
+            "remaining": "{time} restante"
         },
         "channels": {
             "name": "Canais",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtro",
-                "show": "Mostrar:",
                 "not_linked": "Não ligado",
                 "upcoming": "Se Aproximando",
                 "expired": "Expirado",
                 "excluded": "Excluido",
-                "finished": "Finalizado",
-                "refresh": "Atualizar"
+                "finished": "Finalizado"
             },
             "status": {
                 "linked": "Conectado \u2714",
@@ -117,9 +94,7 @@
             "ends": "Termina em: {time}",
             "allowed_channels": "Canais Autorizados:",
             "all_channels": "Todos",
-            "and_more": "e {amount} mais...",
-            "percent_progress": "{percent} de {minutes} minutos",
-            "minutes_progress": "{minutes} minutos"
+            "and_more": "e {amount} mais..."
         },
         "settings": {
             "general": {

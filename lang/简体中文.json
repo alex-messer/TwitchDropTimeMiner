@@ -10,13 +10,7 @@
         "no_campaign": "没有可用于掉宝的活动，正在等待掉宝活动开放..."
     },
     "login": {
-        "unexpected_content": "返回的内容类型异常，这通常是由于网页被重定向。\n您是否需要先设置VPN或登录到当前网络？",
-        "chrome": {
-            "startup": "正在打开Chrome浏览器...",
-            "login_to_complete": "请再次点击登录按钮，并手动完成登录流程。",
-            "no_token": "无法获取授权令牌。",
-            "closed_window": "Chrome浏览器窗口在登录未完成时被关闭。"
-        }
+        "unexpected_content": "返回的内容类型异常，这通常是由于网页被重定向。\n您是否需要先设置VPN或登录到当前网络？"
     },
     "error": {
         "site_down": "无法连接到Twitch，将在{seconds}秒后重试...",
@@ -25,7 +19,6 @@
     "gui": {
         "output": "运行日志",
         "status": {
-            "name": "状态",
             "idle": "已完成获取",
             "exiting": "退出中...",
             "terminated": "应用已停止运行",
@@ -37,8 +30,6 @@
             "adding_campaigns": "正在将掉宝活动列表添加至库存...{counter}"
         },
         "tabs": {
-            "main": "主面板",
-            "inventory": "掉宝库存",
             "settings": "设置",
             "help": "帮助"
         },
@@ -49,16 +40,10 @@
             "quit": "退出"
         },
         "login": {
-            "name": "登录Twitch账户",
-            "labels": "状态:\n用户ID：",
             "logged_in": "已登录",
             "logged_out": "未登录",
             "logging_in": "登录中...",
             "required": "请先登录",
-            "request": "您需要先登录才能挖掘掉宝。",
-            "username": "用户名",
-            "password": "密码",
-            "twofa_code": "双重验证码",
             "button": "登录"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "重新连接中..."
         },
         "progress": {
-            "name": "掉宝活动进度",
-            "drop": "掉宝奖励：",
-            "game": "游戏名称：",
-            "remaining": "剩余：{time}",
-            "campaign": "掉宝活动名称：",
-            "drop_progress": "掉宝进度：",
-            "campaign_progress": "活动进度："
+            "remaining": "剩余：{time}"
         },
         "channels": {
             "name": "活动频道",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "筛选",
-                "show": "掉宝活动：",
                 "not_linked": "未关联账户游戏",
                 "expired": "已结束",
                 "excluded": "不在优先挖掘列表的游戏",
                 "upcoming": "即将上线",
-                "finished": "已领取",
-                "refresh": "刷新"
+                "finished": "已领取"
             },
             "status": {
                 "linked": "账户已关联 ✔",
@@ -117,9 +94,7 @@
             "ends": "结束时间：{time}",
             "allowed_channels": "可领取掉宝的频道：",
             "all_channels": "分区中的所有频道",
-            "and_more": "还有{amount}个...",
-            "percent_progress": "{minutes}分钟的{percent}",
-            "minutes_progress": "{minutes}分钟"
+            "and_more": "还有{amount}个..."
         },
         "settings": {
             "general": {
@@ -133,7 +108,6 @@
             },
             "advanced": {
                 "name": "高级设置",
-                "warning": "警告！",
                 "warning_text": "启用以下选项可能会导致应用运行异常。\n如果您遇到任何问题，请先禁用以下所有选项。",
                 "enable_badges_emotes": "启用对挖掘徽章和表情的不完整支持",
                 "available_drops_check": "启用额外的掉宝可用性检查"

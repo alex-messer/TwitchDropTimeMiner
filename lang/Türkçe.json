@@ -10,13 +10,7 @@
         "no_campaign": "Drop kazılacak aktif kampanya yok. Aktif bir kampanya bekleniyor..."
     },
     "login": {
-        "unexpected_content": "Beklenmeyen içerik türü döndürüldü, genellikle bir yönlendirmeden kaynaklanır. İnternet erişimi için giriş yapmanız gerekiyor mu?",
-        "chrome": {
-            "startup": "Chrome açılıyor...",
-            "login_to_complete": "Giriş düğmesine tekrar basarak giriş işlemini manuel olarak tamamlayın.",
-            "no_token": "Yetkilendirme anahtarı (token) bulunamadı.",
-            "closed_window": "Giriş işlemi tamamlanamadan Chrome penceresi kapatıldı."
-        }
+        "unexpected_content": "Beklenmeyen içerik türü döndürüldü, genellikle bir yönlendirmeden kaynaklanır. İnternet erişimi için giriş yapmanız gerekiyor mu?"
     },
     "error": {
         "site_down": "Twitch çöktü, {seconds} saniye içinde tekrar deneniyor...",
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Çıktı",
         "status": {
-            "name": "Durum",
             "idle": "Boşta",
             "exiting": "Çıkılıyor...",
             "terminated": "Sonlandırıldı",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Kampanyalar envantere ekleniyor... {counter}"
         },
         "tabs": {
-            "main": "Ana Sayfa",
-            "inventory": "Envanter",
             "settings": "Ayarlar",
             "help": "Yardım"
         },
@@ -49,16 +40,10 @@
             "quit": "Çıkış"
         },
         "login": {
-            "name": "Giriş Formu",
-            "labels": "Durum:\nKullanıcı ID:",
             "logged_in": "Giriş yapıldı",
             "logged_out": "Çıkış yapıldı",
             "logging_in": "Giriş yapılıyor...",
             "required": "Giriş gerekli",
-            "request": "Devam etmek için lütfen giriş yapın.",
-            "username": "Kullanıcı Adı",
-            "password": "Şifre",
-            "twofa_code": "2FA kodu (isteğe bağlı)",
             "button": "Giriş"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Yeniden bağlanılıyor..."
         },
         "progress": {
-            "name": "Kampanya İlerlemesi",
-            "drop": "Drop:",
-            "game": "Oyun:",
-            "campaign": "Kampanya:",
-            "remaining": "{time} kaldı",
-            "drop_progress": "İlerleme:",
-            "campaign_progress": "İlerleme:"
+            "remaining": "{time} kaldı"
         },
         "channels": {
             "name": "Kanallar",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtre",
-                "show": "Göster:",
                 "not_linked": "Bağlı değil",
                 "upcoming": "Yaklaşan",
                 "expired": "Süresi Doldu",
                 "excluded": "Hariç Tutulan",
-                "finished": "Tamamlandı",
-                "refresh": "Yenile"
+                "finished": "Tamamlandı"
             },
             "status": {
                 "linked": "Bağlı ✔",
@@ -117,9 +94,7 @@
             "ends": "Bitiş: {time}",
             "allowed_channels": "İzin Verilen Kanallar:",
             "all_channels": "Tümü",
-            "and_more": "ve {amount} tane daha...",
-            "percent_progress": "{minutes} dakikanın {percent} kadarı",
-            "minutes_progress": "{minutes} dakika"
+            "and_more": "ve {amount} tane daha..."
         },
         "settings": {
             "general": {
@@ -133,7 +108,6 @@
             },
             "advanced": {
                 "name": "Gelişmiş",
-                "warning": "Uyarı!",
                 "warning_text": "Bu seçenekler uygulamanın hatalı çalışmasına neden olabilir.\nEğer herhangi bir sorun yaşıyorsanız, bu seçeneklerin tümünün devre dışı olduğundan emin olun.",
                 "enable_badges_emotes": "Rozetler ve ifadeler için kısmi desteği etkinleştir: ",
                 "available_drops_check": "Ekstra kullanılabilir drop kontrolünü etkinleştir: "

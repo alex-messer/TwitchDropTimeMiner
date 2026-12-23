@@ -10,12 +10,6 @@
         "no_campaign": "Nu există campanii active pentru a mina drop-uri. În așteptarea unei campanii active..."
     },
     "login": {
-        "chrome": {
-            "startup": "Deschidere Chrome",
-            "login_to_complete": "Finalizați procedura de conectare manual apăsând din nou butonul Conectare.",
-            "no_token": "Nu a putut fi găsit niciun token de autorizare.",
-            "closed_window": "Fereastra Chrome a fost închisă înainte de finalizarea procesului de conectare."
-        },
         "unexpected_content": "Tip de conținut neașteptat returnat, de obicei din cauza unei redirecționări. Trebuie să vă autentificați pentru a accesa Internetul?"
     },
     "error": {
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Ieșire",
         "status": {
-            "name": "Statut",
             "idle": "Inactiv",
             "exiting": "Ieșire...",
             "terminated": "Terminat",
@@ -37,8 +30,6 @@
             "adding_campaigns": "S-a adăugat lista de campanii la inventar... {counter}"
         },
         "tabs": {
-            "main": "Principal",
-            "inventory": "Inventar",
             "settings": "Setări",
             "help": "Ajutor"
         },
@@ -49,16 +40,10 @@
             "quit": "Renunțare"
         },
         "login": {
-            "name": "Formular de conectare",
-            "labels": "Statut :\nID-ul de utilizator :",
             "logged_in": "Conectat",
             "logged_out": "Deconectat",
             "logging_in": "Se conectează...",
             "required": "Este necesară conectarea",
-            "request": "Vă rugăm să vă conectați pentru a continua.",
-            "username": "Nume utilizator",
-            "password": "Parolă",
-            "twofa_code": "Cod 2FA (opțional)",
             "button": "Conectare"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Reconectare..."
         },
         "progress": {
-            "name": "Progresul campaniei",
-            "drop": "Drop :",
-            "game": "Joc :",
-            "campaign": "Campanie :",
-            "remaining": "{time} rămas",
-            "drop_progress": "Avansare :",
-            "campaign_progress": "Avansare :"
+            "remaining": "{time} rămas"
         },
         "channels": {
             "name": "Canale",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtru",
-                "show": "Arată :",
                 "not_linked": "Neconectat",
                 "upcoming": "În viitor",
                 "expired": "Expirat",
                 "excluded": "Exclus",
-                "finished": "Terminat",
-                "refresh": "Actualizare"
+                "finished": "Terminat"
             },
             "status": {
                 "linked": "Conectat ✔",
@@ -117,9 +94,7 @@
             "ends": "Se termină : {time}",
             "allowed_channels": "Canale autorizate :",
             "all_channels": "Toate",
-            "and_more": "și încă {amount}...",
-            "percent_progress": "{percent} din {minutes} minute",
-            "minutes_progress": "{minutes} minute"
+            "and_more": "și încă {amount}..."
         },
         "settings": {
             "general": {

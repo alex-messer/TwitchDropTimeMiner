@@ -10,13 +10,7 @@
         "no_campaign": "Brak dostępnych aktywnych kampanii. Czekam na dostępne kampanie..."
     },
     "login": {
-        "unexpected_content": "Otrzymano nieoczekiwaną zawartość, zwykle z powodu przekierowania.\nUpewnij się, że nie jest wymagane dodatkowe logowanie lub potwierdzenie dostępu do Internetu.",
-        "chrome": {
-            "startup": "Uruchamianie Chrome...",
-            "login_to_complete": "Kliknij przycisk „Zaloguj” ponownie, aby zakończyć proces ręcznego logowania...",
-            "no_token": "Nie znaleziono tokena autoryzacyjnego.",
-            "closed_window": "Okno przeglądarki Chrome zostało zamknięte przed zakończeniem procesu logowania."
-        }
+        "unexpected_content": "Otrzymano nieoczekiwaną zawartość, zwykle z powodu przekierowania.\nUpewnij się, że nie jest wymagane dodatkowe logowanie lub potwierdzenie dostępu do Internetu."
     },
     "error": {
         "site_down": "Strona Twitcha jest obecnie niedostępna. Ponów próbę za {seconds} s....",
@@ -25,7 +19,6 @@
     "gui": {
         "output": "Dziennik zdarzeń",
         "status": {
-            "name": "Status",
             "idle": "Bezczynność",
             "exiting": "Zamykanie...",
             "terminated": "Zatrzymano",
@@ -37,8 +30,6 @@
             "adding_campaigns": "Dodawanie kampanii do ekwipunku... {counter}"
         },
         "tabs": {
-            "main": "Główna",
-            "inventory": "Ekwipunek",
             "settings": "Ustawienia",
             "help": "Pomoc"
         },
@@ -49,16 +40,10 @@
             "quit": "Wyjdź"
         },
         "login": {
-            "name": "Logowanie",
-            "labels": "Status:\nIdentyfikator:",
             "logged_in": "Zalogowano",
             "logged_out": "Wylogowano",
             "logging_in": "Logowanie...",
             "required": "Wymagane zalogowanie",
-            "request": "Zaloguj się, by kontynuować.",
-            "username": "Nazwa użytkownika",
-            "password": "Hasło",
-            "twofa_code": "Kod 2FA (opcjonalnie)",
             "button": "Zaloguj"
         },
         "websocket": {
@@ -72,13 +57,7 @@
             "reconnecting": "Ponowne łączenie..."
         },
         "progress": {
-            "name": "Postępy kampanii",
-            "drop": "Drop:",
-            "game": "Gra:",
-            "campaign": "Kampania:",
-            "remaining": "Pozostało: {time}",
-            "drop_progress": "Postęp dropu:",
-            "campaign_progress": "Postęp kampanii:"
+            "remaining": "Pozostało: {time}"
         },
         "channels": {
             "name": "Kanały",
@@ -96,13 +75,11 @@
         "inventory": {
             "filter": {
                 "name": "Filtr",
-                "show": "Pokaż:",
                 "not_linked": "Niepołączone",
                 "upcoming": "Nadchodzące",
                 "expired": "Wygasłe",
                 "excluded": "Wykluczone",
-                "finished": "Ukończone",
-                "refresh": "Odśwież"
+                "finished": "Ukończone"
             },
             "status": {
                 "linked": "Połączono ✔",
@@ -117,9 +94,7 @@
             "ends": "Koniec: {time}",
             "allowed_channels": "Dozwolone kanały:",
             "all_channels": "Wszystkie kanały",
-            "and_more": "i {amount} więcej...",
-            "percent_progress": "{percent} z {minutes} min.",
-            "minutes_progress": "{minutes} min."
+            "and_more": "i {amount} więcej..."
         },
         "settings": {
             "general": {
@@ -133,7 +108,6 @@
             },
             "advanced": {
                 "name": "Zaawansowane",
-                "warning": "Ostrzeżenie!",
                 "warning_text": "Te opcje mogą powodować nieprawidłowe działanie aplikacji.\nW przypadku problemów upewnij się, że wszystkie te opcje są wyłączone.",
                 "enable_badges_emotes": "Włącz częściową obsługę odznak i emotek: ",
                 "available_drops_check": "Włącz dodatkowe sprawdzanie dostępnych dropów: "

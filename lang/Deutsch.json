@@ -13,12 +13,6 @@
         "no_campaign": "Keine aktiven Kampagnen verfügbar. Warten auf neue Kampagne..."
     },
     "login": {
-        "chrome": {
-            "startup": "Starte Chrome...",
-            "login_to_complete": "Erneut auf Anmelden drücken, um den Anmeldevorgang manuell abzuschließen.",
-            "no_token": "Es wurde kein Autorisierungs-Token gefunden.",
-            "closed_window": "Das Chrome-Fenster wurde geschlossen, bevor der Anmeldevorgang abgeschlossen werden konnte."
-        },
         "unexpected_content": "Unerwarteter Inhaltstyp zurückgegeben, normalerweise aufgrund einer Weiterleitung.\nIst ein Login für den Internetzugang erforderlich?"
     },
     "error": {
@@ -28,7 +22,6 @@
     "gui": {
         "output": "Protokoll",
         "status": {
-            "name": "Status",
             "idle": "Im Leerlauf",
             "exiting": "Beenden...",
             "terminated": "Abgebrochen",
@@ -40,8 +33,6 @@
             "adding_campaigns": "Kampagnen dem Inventar hinzufügen... {counter}"
         },
         "tabs": {
-            "main": "Hauptseite",
-            "inventory": "Inventar",
             "followers": "Gefolgt",
             "settings": "Einstellungen",
             "help": "Hilfe"
@@ -53,16 +44,10 @@
             "quit": "Beenden"
         },
         "login": {
-            "name": "Login",
-            "labels": "Status:\nBenutzer ID:",
             "logged_in": "Angemeldet",
             "logged_out": "Abgemeldet",
             "logging_in": "Anmelden...",
             "required": "Anmeldung erforderlich",
-            "request": "Bitte einloggen um fortzufahren.",
-            "username": "Benutzername",
-            "password": "Passwort",
-            "twofa_code": "2FA Code (optional)",
             "button": "Anmelden"
         },
         "websocket": {
@@ -76,13 +61,7 @@
             "reconnecting": "Neu verbinden..."
         },
         "progress": {
-            "name": "Kampagnen-Fortschritt",
-            "drop": "Drop:",
-            "game": "Spiel:",
-            "campaign": "Kampagne:",
-            "remaining": "{time} verbleibend",
-            "drop_progress": "Fortschritt:",
-            "campaign_progress": "Fortschritt:"
+            "remaining": "{time} verbleibend"
         },
         "channels": {
             "name": "Kanäle",
@@ -100,13 +79,11 @@
         "inventory": {
             "filter": {
                 "name": "Filter",
-                "show": "Anzeigen:",
                 "not_linked": "Nicht verbunden",
                 "upcoming": "Zukünftig",
                 "expired": "Abgelaufen",
                 "excluded": "Ausgeschlossen",
-                "finished": "Abgeholt",
-                "refresh": "Aktualisieren"
+                "finished": "Abgeholt"
             },
             "status": {
                 "linked": "Verknüpft ✔",
@@ -121,16 +98,13 @@
             "ends": "Endet: {time}",
             "allowed_channels": "Teilnehmende Kanäle:",
             "all_channels": "Alle",
-            "and_more": "und {amount} weitere...",
-            "percent_progress": "{percent} von {minutes} Minuten",
-            "minutes_progress": "{minutes} Minuten"
+            "and_more": "und {amount} weitere..."
         },
         "followers": {
             "name": "Gefolgte Live-Kanäle",
             "channel": "Kanal",
             "game": "Spiel",
             "viewers": "Zuschauer",
-            "title": "Titel",
             "points": "Gesamt",
             "change": "Δ",
             "earned": "Verdient",
@@ -138,7 +112,6 @@
             "streak": "Serie",
             "refresh": "Aktualisieren",
             "loading": "Wird geladen...",
-            "not_logged_in": "Melde dich an, um gefolgte Kanäle zu sehen.",
             "no_live": "Zurzeit ist kein gefolgter Kanal live.",
             "last_updated": "Aktualisiert: {time}"
         },
@@ -158,7 +131,6 @@
             },
             "advanced": {
                 "name": "Erweitert",
-                "warning": "Achtung!",
                 "warning_text": "Diese Optionen können zu Fehlverhalten führen.\nWenn Probleme auftreten, schalte sie alle aus.",
                 "enable_badges_emotes": "Eingeschränkte Unterstützung für Badges und Emotes: ",
                 "available_drops_check": "Verfügbare Drops zusätzlich prüfen: "
@@ -243,7 +215,6 @@
             "unsorted": "Unsortiert",
             "add": "Hinzufügen",
             "save": "Speichern",
-            "minimize": "Minimieren",
             "language": "Sprache",
             "restart_required": "Wirkt erst nach einem Neustart",
             "invalid_proxy": "Die Proxy-Adresse braucht einen Host und einen Port."

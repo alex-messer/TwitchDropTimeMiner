@@ -24,15 +24,7 @@ class StatusMessages(TypedDict):
     no_campaign: str
 
 
-class ChromeMessages(TypedDict):
-    startup: str
-    login_to_complete: str
-    no_token: str
-    closed_window: str
-
-
 class LoginMessages(TypedDict):
-    chrome: ChromeMessages
     unexpected_content: str
 
 
@@ -42,7 +34,6 @@ class ErrorMessages(TypedDict):
 
 
 class GUIStatus(TypedDict):
-    name: str
     idle: str
     exiting: str
     terminated: str
@@ -55,8 +46,6 @@ class GUIStatus(TypedDict):
 
 
 class GUITabs(TypedDict):
-    main: str
-    inventory: str
     followers: str
     settings: str
     help: str
@@ -70,16 +59,10 @@ class GUITray(TypedDict):
 
 
 class GUILoginForm(TypedDict):
-    name: str
-    labels: str
     logging_in: str
     logged_in: str
     logged_out: str
-    request: str
     required: str
-    username: str
-    password: str
-    twofa_code: str
     button: str
 
 
@@ -95,13 +78,7 @@ class GUIWebsocket(TypedDict):
 
 
 class GUIProgress(TypedDict):
-    name: str
-    drop: str
-    game: str
-    campaign: str
     remaining: str
-    drop_progress: str
-    campaign_progress: str
 
 
 class GUIChannelHeadings(TypedDict):
@@ -125,7 +102,6 @@ class GUIFollowers(TypedDict):
     channel: str
     game: str
     viewers: str
-    title: str
     points: str
     change: str
     earned: str
@@ -133,20 +109,17 @@ class GUIFollowers(TypedDict):
     streak: str
     refresh: str
     loading: str
-    not_logged_in: str
     no_live: str
     last_updated: str
 
 
 class GUIInvFilter(TypedDict):
     name: str
-    show: str
     not_linked: str
     upcoming: str
     expired: str
     excluded: str
     finished: str
-    refresh: str
 
 
 class GUIInvStatus(TypedDict):
@@ -167,8 +140,6 @@ class GUIInventory(TypedDict):
     allowed_channels: str
     all_channels: str
     and_more: str
-    percent_progress: str
-    minutes_progress: str
 
 
 class GUISettingsGeneral(TypedDict):
@@ -186,7 +157,6 @@ class GUISettingsGeneral(TypedDict):
 
 class GUISettingsAdvanced(TypedDict):
     name: str
-    warning: str
     warning_text: str
     enable_badges_emotes: str
     available_drops_check: str
@@ -285,7 +255,6 @@ class GUIWeb(TypedDict):
     unsorted: str
     add: str
     save: str
-    minimize: str
     language: str
     restart_required: str
     invalid_proxy: str
@@ -336,16 +305,6 @@ default_translation: Translation = {
             "Unexpected content type returned, usually due to being redirected. "
             "Do you need to login for internet access?"
         ),
-        "chrome": {
-            "startup": "Opening Chrome...",
-            "login_to_complete": (
-                "Complete the login procedure manually by pressing the Login button again."
-            ),
-            "no_token": "No authorization token could be found.",
-            "closed_window": (
-                "The Chrome window was closed before the login procedure could be completed."
-            ),
-        },
     },
     "error": {
         "site_down": "Twitch is down, retrying in {seconds} seconds...",
@@ -354,7 +313,6 @@ default_translation: Translation = {
     "gui": {
         "output": "Output",
         "status": {
-            "name": "Status",
             "idle": "Idle",
             "exiting": "Exiting...",
             "terminated": "Terminated",
@@ -366,8 +324,6 @@ default_translation: Translation = {
             "adding_campaigns": "Adding campaigns to inventory... {counter}",
         },
         "tabs": {
-            "main": "Main",
-            "inventory": "Inventory",
             "followers": "Followers",
             "settings": "Settings",
             "help": "Help",
@@ -379,16 +335,10 @@ default_translation: Translation = {
             "quit": "Quit",
         },
         "login": {
-            "name": "Login Form",
-            "labels": "Status:\nUser ID:",
             "logged_in": "Logged in",
             "logged_out": "Logged out",
             "logging_in": "Logging in...",
             "required": "Login required",
-            "request": "Please log in to continue.",
-            "username": "Username",
-            "password": "Password",
-            "twofa_code": "2FA code (optional)",
             "button": "Login",
         },
         "websocket": {
@@ -402,13 +352,7 @@ default_translation: Translation = {
             "reconnecting": "Reconnecting...",
         },
         "progress": {
-            "name": "Campaign Progress",
-            "drop": "Drop:",
-            "game": "Game:",
-            "campaign": "Campaign:",
             "remaining": "{time} remaining",
-            "drop_progress": "Progress:",
-            "campaign_progress": "Progress:",
         },
         "channels": {
             "name": "Channels",
@@ -426,13 +370,11 @@ default_translation: Translation = {
         "inventory": {
             "filter": {
                 "name": "Filter",
-                "show": "Show:",
                 "not_linked": "Not linked",
                 "upcoming": "Upcoming",
                 "expired": "Expired",
                 "excluded": "Excluded",
                 "finished": "Finished",
-                "refresh": "Refresh",
             },
             "status": {
                 "linked": "Linked ✔",
@@ -448,15 +390,12 @@ default_translation: Translation = {
             "allowed_channels": "Allowed Channels:",
             "all_channels": "All",
             "and_more": "and {amount} more...",
-            "percent_progress": "{percent} of {minutes} minutes",
-            "minutes_progress": "{minutes} minutes",
         },
         "followers": {
             "name": "Followed Live Channels",
             "channel": "Channel",
             "game": "Game",
             "viewers": "Viewers",
-            "title": "Title",
             "points": "Total",
             "change": "Δ",
             "earned": "Earned",
@@ -464,7 +403,6 @@ default_translation: Translation = {
             "streak": "Streak",
             "refresh": "Refresh",
             "loading": "Loading...",
-            "not_logged_in": "Please log in to see followed channels.",
             "no_live": "No followed channels are currently live.",
             "last_updated": "Updated: {time}",
         },
@@ -483,7 +421,6 @@ default_translation: Translation = {
             },
             "advanced": {
                 "name": "Advanced",
-                "warning": "Warning!",
                 "warning_text": (
                     "These options will cause the miner to misbehave.\n"
                     "If you're experiencing any issues, "
@@ -612,7 +549,6 @@ default_translation: Translation = {
             "unsorted": "Not sorted",
             "add": "Add",
             "save": "Save",
-            "minimize": "Minimize",
             "language": "Language",
             "restart_required": "Takes effect after a restart",
             "invalid_proxy": "The proxy address needs a host and a port.",
