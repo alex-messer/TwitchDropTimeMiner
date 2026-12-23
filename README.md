@@ -29,20 +29,14 @@ Every several seconds, the application pretends to watch a particular stream by 
 
 ### Pictures:
 
-![Main](https://user-images.githubusercontent.com/4180725/164298155-c0880ad7-6423-4419-8d73-f3c053730a1b.png)
-![Inventory](https://user-images.githubusercontent.com/4180725/164298315-81cae0d2-24a4-4822-a056-154fd763c284.png)
-![Settings](https://user-images.githubusercontent.com/4180725/164298391-b13ad40d-3881-436c-8d4c-34e2bbe33a78.png)
+![Overview](docs/overview.png)
 
-### New interface:
-
-A new interface is available for testing. Start the application with `--new-ui` to use it, all of your settings are kept. It has a dark and a light mode, adapts to narrow windows, and shows the campaigns of the last run right after the start.
-
-![New interface](docs/new-ui.png)
+It has a dark and a light mode, adapts to narrow windows, and shows the campaigns of the last run right after the start.
 
 - It's shown in its own window. If the system can't show it, a message names the missing component, and the application doesn't start.
 - Only your own computer can open it. The address works a single time, and stops working after a minute.
 - The campaigns of the last run are stored in the `state.json` file, which doesn't contain any login information.
-- See [frontend/README.md](frontend/README.md) for how to build it when running from source.
+- See [frontend/README.md](frontend/README.md) for how to build the interface, which is needed once before running from source.
 
 ### Notes:
 
@@ -75,7 +69,7 @@ A new interface is available for testing. Start the application with `--new-ui` 
 - There are no major differences between the two formats, but if you're looking for a recommendation, use the AppImage.
 - The Linux app should work out of the box on any modern distribution, as long as it has `glibc>=2.35`, plus a working display server.
 - Every feature of the app is expected to work on Linux just as well as it does on Windows. If you find something that's broken, please [open a new issue](https://github.com/DevilXD/TwitchDropsMiner/issues/new).
-- The size of the Linux app is significantly larger than the Windows app due to the inclusion of the `gtk3` and `webkitgtk` libraries (and their dependencies), which are required for proper system tray/notifications support and for the new interface.
+- The size of the Linux app is significantly larger than the Windows app due to the inclusion of the `gtk3` and `webkitgtk` libraries (and their dependencies), which are required for proper system tray/notifications support and for the application window.
 - As an alternative to the native Linux app, you can run the Windows app via [Wine](https://www.winehq.org/) instead. It works really well!
 
 ### Notes about the macOS build:

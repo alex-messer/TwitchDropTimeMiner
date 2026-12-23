@@ -16,7 +16,8 @@ Each of them can be changed, but the reason should still be valid afterwards.
 | Svelte, no other libraries for the interface or its state | 86 kB of JavaScript, 30 kB compressed. |
 | `content-visibility` instead of a virtual list | 225 campaigns scroll at 17 ms per frame, while searching in the page and the keyboard keep working. |
 | The design tokens of Twitch, in a dark and a light theme | It looks like the site it belongs to. Where the values come from is in [design-tokens.md](design-tokens.md). |
-| `web_dark_mode` is separate from `dark_mode` | The new interface starts out dark. In existing settings, an unset `dark_mode` looks the same as one that was turned off. |
+| The setting is called `web_dark_mode` | Older versions stored `dark_mode` as disabled by default, while the interface starts out dark. |
 | The server puts the theme into the page | The window would flash in the wrong colors until the settings have arrived. |
 | The log takes nothing below the level `CALL` | Debug messages contain request headers, and with them the access token. |
-| `tkinter` is only imported by `gui.py` | It can be removed together with the old interface. |
+| Errors before or without the window use a dialog of the system (`dialogs.py`) | Tkinter would only be bundled for them. Without GTK, Linux only has the message on the console. |
+| `--new-ui` is still accepted | It's a part of existing shortcuts and autostart entries. |

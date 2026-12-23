@@ -20,9 +20,6 @@ Available command line arguments:
 • --headless
 	Start the application without any window or tray icon, for example on a server. The login code
 	and everything that happens is written to the console.
-• --new-ui
-	Start the application with its new interface, which is still being tested. It can't be used
-	together with --headless.
 • --version
 	Show application version information.
 

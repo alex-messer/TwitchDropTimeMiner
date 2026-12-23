@@ -1,6 +1,6 @@
 # Web interface
 
-The interface that's shown by `main.py --new-ui`, written in TypeScript with
+The interface of the application, written in TypeScript with
 [Svelte](https://svelte.dev/). Building it needs Node.js 22 or newer:
 
 ```
