@@ -73,14 +73,13 @@
   }
 
   .filter {
-    border-color: var(--line);
-    color: var(--muted);
+    color: var(--color-text-alt-2);
   }
 
   .filter[aria-pressed='true'] {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    border-color: var(--color-border-input-focus);
+    background: var(--color-background-selected);
+    color: var(--color-text-link);
   }
 
   .filter::before {

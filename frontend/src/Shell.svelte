@@ -115,44 +115,45 @@
   }
 
   nav {
-    padding: 14px 10px;
-    border-inline-end: 1px solid var(--line);
-    background: var(--surface);
+    padding: var(--space-3) var(--space-2);
+    border-inline-end: 1px solid var(--color-border-base);
+    background: var(--color-background-base);
     overflow-y: auto;
   }
 
   .brand {
-    padding: 4px 12px 16px;
-    font-weight: 650;
+    padding: var(--space-1) var(--space-2) var(--space-3);
+    font-weight: var(--font-weight-semibold);
   }
 
   ul {
     display: grid;
-    gap: 2px;
+    gap: var(--space-05);
   }
 
   nav button {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-2);
     width: 100%;
     min-height: 42px;
-    padding: 6px 12px;
+    padding: var(--space-1) var(--space-2);
     border: 0;
-    border-radius: 9px;
+    border-radius: var(--border-radius-medium);
     background: none;
-    color: var(--muted);
+    color: var(--color-text-alt-2);
     text-align: start;
     cursor: pointer;
   }
 
   nav button:hover {
-    color: var(--text);
+    background: var(--color-background-alt-2);
+    color: var(--color-text-base);
   }
 
   nav button[aria-current] {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    background: var(--color-background-selected);
+    color: var(--color-text-link);
   }
 
   .content {
@@ -164,9 +165,9 @@
   header {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--line);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--color-border-base);
   }
 
   .status {
@@ -182,30 +183,30 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--muted);
+    background: var(--color-text-alt-2);
   }
 
   .dot.active {
-    background: var(--good);
+    background: var(--color-fill-success);
   }
 
   .dot.maint,
   .dot.idle {
-    background: var(--warn);
+    background: var(--color-text-warn);
   }
 
   .dot.error {
-    background: var(--bad);
+    background: var(--color-text-error);
   }
 
   .notice {
-    padding: 10px 20px;
-    background: #3a2430;
-    color: #ffd9db;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-background-alert);
+    color: var(--color-text-overlay);
   }
 
   main {
-    padding: 20px;
+    padding: var(--space-4);
     overflow-y: auto;
   }
 
@@ -225,9 +226,9 @@
     }
 
     nav {
-      padding: 4px;
+      padding: var(--space-1);
       border-inline-end: 0;
-      border-top: 1px solid var(--line);
+      border-top: 1px solid var(--color-border-base);
     }
 
     .brand,
@@ -242,10 +243,10 @@
     nav button {
       flex-direction: column;
       justify-content: center;
-      gap: 3px;
+      gap: var(--space-05);
       min-height: 52px;
-      padding: 4px 0;
-      font-size: 0.7rem;
+      padding: var(--space-1) 0;
+      font-size: var(--font-size-6);
       letter-spacing: -0.02em;
       text-align: center;
     }
@@ -258,16 +259,16 @@
     }
 
     nav button.current {
-      background: var(--accent-soft);
-      color: var(--accent-strong);
+      background: var(--color-background-selected);
+      color: var(--color-text-link);
     }
 
     header {
-      padding: 8px 12px;
+      padding: var(--space-2) var(--space-2);
     }
 
     main {
-      padding: 12px;
+      padding: var(--space-2);
     }
   }
 </style>

@@ -1,30 +1,7 @@
 :root {
-  color-scheme: dark;
-  --bg: #0f0d15;
-  --surface: #181521;
-  --raised: #221e2e;
-  --line: #322c42;
-  --control-line: #7b7292;
-  --text: #efecf7;
-  --muted: #aaa2bd;
-  --accent: #a98bff;
-  --accent-strong: #bda6ff;
-  --accent-soft: #2c2347;
-  --on-accent: #150c2b;
-  --good: #74d8a4;
-  --warn: #f3c26b;
-  --bad: #ff8f94;
-  --radius: 12px;
-  --gap: 16px;
-  font:
-    15px/1.45 'Segoe UI Variable Text',
-    'Segoe UI',
-    system-ui,
-    Cantarell,
-    'Noto Sans',
-    sans-serif;
-  color: var(--text);
-  background: var(--bg);
+  font: var(--font-weight-normal) var(--font-size-4) / var(--line-height-body) var(--font-base);
+  color: var(--color-text-base);
+  background: var(--color-background-body);
 }
 
 *,
@@ -56,19 +33,20 @@ ol {
 }
 
 h1 {
-  font-size: 1.5rem;
-  font-weight: 650;
-  line-height: 1.25;
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-heading);
 }
 
 h2 {
-  font-size: 1.05rem;
-  font-weight: 600;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-heading);
 }
 
 h3 {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: var(--font-size-4);
+  font-weight: var(--font-weight-semibold);
 }
 
 button,
@@ -79,7 +57,7 @@ select {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-strong);
+  outline: 2px solid var(--color-border-input-focus);
   outline-offset: 2px;
 }
 
@@ -96,34 +74,33 @@ select {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid var(--control-line);
-  border-radius: 9px;
-  background: var(--raised);
-  color: var(--text);
+  gap: var(--space-2);
+  min-height: var(--button-size-default);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-rounded);
+  background: var(--color-background-button-secondary-default);
+  color: var(--color-text-base);
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
   cursor: pointer;
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--accent);
+  background: var(--color-background-button-secondary-hover);
 }
 
 .button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+  background: var(--color-background-button-primary-default);
+  color: var(--color-text-button-primary);
 }
 
-.button.primary:hover {
-  background: var(--accent-strong);
+.button.primary:hover:not(:disabled) {
+  background: var(--color-background-button-primary-hover);
 }
 
 .button.icon {
-  width: 36px;
+  width: var(--button-size-default);
   padding: 0;
 }
 
@@ -134,28 +111,28 @@ select {
 
 .field {
   min-width: 0;
-  min-height: 36px;
-  padding: 6px 12px;
-  border: 1px solid var(--control-line);
-  border-radius: 9px;
-  background: var(--bg);
+  min-height: var(--button-size-default);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--border-radius-large);
+  background: var(--color-background-input);
 }
 
 .field::placeholder {
-  color: var(--muted);
+  color: var(--color-text-alt-2);
   opacity: 1;
 }
 
 .card {
-  padding: var(--gap);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-base);
+  border-radius: var(--border-radius-medium);
+  background: var(--color-background-base);
 }
 
 .page {
   display: grid;
-  gap: var(--gap);
+  gap: var(--space-3);
   align-content: start;
 }
 
@@ -167,7 +144,7 @@ select {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .spacer {
@@ -175,7 +152,7 @@ select {
 }
 
 .muted {
-  color: var(--muted);
+  color: var(--color-text-alt-2);
 }
 
 .numbers {
@@ -183,31 +160,31 @@ select {
 }
 
 .empty {
-  padding: 40px 16px;
-  color: var(--muted);
+  padding: var(--space-6) var(--space-3);
+  color: var(--color-text-alt-2);
   text-align: center;
 }
 
 .tag {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: var(--raised);
-  color: var(--muted);
-  font-size: 0.85rem;
+  padding: 1px var(--space-2);
+  border-radius: var(--border-radius-rounded);
+  background: var(--color-background-alt-2);
+  color: var(--color-text-alt-2);
+  font-size: var(--font-size-5);
   white-space: nowrap;
 }
 
 .tag.good {
-  color: var(--good);
+  color: var(--color-text-success);
 }
 
 .tag.warn {
-  color: var(--warn);
+  color: var(--color-text-warn);
 }
 
 .tag.bad {
-  color: var(--bad);
+  color: var(--color-text-error);
 }
 
 .visually-hidden {
@@ -224,40 +201,40 @@ progress {
   width: 100%;
   height: 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--border-radius-rounded);
   overflow: hidden;
-  background: var(--accent-soft);
+  background: var(--color-background-progress);
   appearance: none;
 }
 
 progress::-webkit-progress-bar {
-  background: var(--accent-soft);
+  background: var(--color-background-progress);
 }
 
 progress::-webkit-progress-value {
-  border-radius: 4px;
-  background: var(--accent);
+  border-radius: var(--border-radius-rounded);
+  background: var(--color-fill-brand);
 }
 
 progress::-moz-progress-bar {
-  background: var(--accent);
+  background: var(--color-fill-brand);
 }
 
 progress.done::-webkit-progress-value {
-  background: var(--good);
+  background: var(--color-fill-success);
 }
 
 progress.done::-moz-progress-bar {
-  background: var(--good);
+  background: var(--color-fill-success);
 }
 
 @media (pointer: coarse) {
   .button,
   .field {
-    min-height: 44px;
+    min-height: var(--button-size-touch);
   }
 
   .button.icon {
-    width: 44px;
+    width: var(--button-size-touch);
   }
 }

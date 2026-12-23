@@ -98,17 +98,17 @@
 <style>
   section {
     display: grid;
-    gap: 12px;
+    gap: var(--space-2);
     align-content: start;
   }
 
   .small {
-    font-size: 0.87rem;
+    font-size: var(--font-size-5);
   }
 
   form {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .field {
@@ -118,9 +118,9 @@
   li {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 6px 0;
-    border-top: 1px solid var(--line);
+    gap: var(--space-2);
+    padding: var(--space-1) 0;
+    border-top: 1px solid var(--color-border-base);
   }
 
   li[draggable='true'] {

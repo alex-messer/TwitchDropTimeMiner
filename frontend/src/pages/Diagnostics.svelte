@@ -42,24 +42,24 @@
 <style>
   .card {
     display: grid;
-    gap: 12px;
+    gap: var(--space-2);
   }
 
   .websockets {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 6px 24px;
+    gap: var(--space-1) var(--space-4);
   }
 
   .websockets li {
     display: flex;
-    gap: 10px;
+    gap: var(--space-2);
   }
 
   .line {
     display: flex;
-    gap: 12px;
-    padding: 3px 0;
+    gap: var(--space-2);
+    padding: var(--space-05) 0;
     content-visibility: auto;
     contain-intrinsic-size: auto 28px;
   }

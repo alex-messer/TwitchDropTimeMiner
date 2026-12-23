@@ -88,18 +88,18 @@
 
 <style>
   ul {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--surface);
+    border: 1px solid var(--color-border-base);
+    border-radius: var(--border-radius-medium);
+    background: var(--color-background-base);
     overflow: hidden;
   }
 
   li {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 8px 14px;
-    border-top: 1px solid var(--line);
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border-top: 1px solid var(--color-border-base);
     content-visibility: auto;
     contain-intrinsic-size: auto 62px;
   }
@@ -109,7 +109,7 @@
   }
 
   .watching {
-    background: var(--accent-soft);
+    background: var(--color-background-selected);
   }
 
   .name {
@@ -127,14 +127,14 @@
   }
 
   [aria-pressed='true'] {
-    border-color: var(--accent);
-    color: var(--accent-strong);
+    border-color: var(--color-border-input-focus);
+    color: var(--color-text-link);
   }
 
   @media (max-width: 519px) {
     li {
       flex-wrap: wrap;
-      gap: 6px 10px;
+      gap: var(--space-1) var(--space-2);
       contain-intrinsic-size: auto 104px;
     }
 

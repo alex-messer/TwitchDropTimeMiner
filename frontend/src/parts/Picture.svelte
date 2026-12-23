@@ -19,8 +19,8 @@
 <style>
   img {
     flex: none;
-    border-radius: 8px;
-    background: var(--raised);
+    border-radius: var(--border-radius-medium);
+    background: var(--color-background-alt-2);
     object-fit: cover;
   }
 

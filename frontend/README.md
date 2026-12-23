@@ -22,4 +22,6 @@ npm run build
 - Over the WebSocket, the full state always comes first and is followed by the changes. After the
   connection was lost, it starts again with the full state, so nothing has to be repeated.
 - Everything the user does is sent as a command to `/api/commands`.
+- Colors, fonts and spaces are the variables in `src/tokens.css`, see
+  [design-tokens.md](../docs/design-tokens.md).
 - The Content Security Policy blocks inline scripts, `style` attributes and other addresses.

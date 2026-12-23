@@ -5,6 +5,12 @@
 
   void connection.start();
   const store: Store | null = $derived(connection.store);
+
+  // the server already sent the page with the right theme, so this only matters after a change
+  $effect.pre(() => {
+    if (store === null) return;
+    document.documentElement.dataset.theme = store.settings.web_dark_mode ? 'dark' : 'light';
+  });
 </script>
 
 {#if store !== null}
@@ -21,9 +27,9 @@
   main {
     display: grid;
     place-content: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-height: 100vh;
-    padding: 24px;
+    padding: var(--space-4);
     text-align: center;
   }
 </style>

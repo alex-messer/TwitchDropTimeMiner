@@ -87,7 +87,7 @@
   article {
     display: grid;
     grid-template-columns: auto minmax(0, 5fr) minmax(0, 6fr);
-    gap: 16px;
+    gap: var(--space-3);
     /* cards outside of the window aren't laid out or painted */
     content-visibility: auto;
     contain-intrinsic-size: auto 180px;
@@ -95,7 +95,7 @@
 
   .details {
     display: grid;
-    gap: 8px;
+    gap: var(--space-2);
     align-content: start;
   }
 
@@ -103,42 +103,42 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .small {
-    font-size: 0.87rem;
+    font-size: var(--font-size-5);
   }
 
   .link {
-    padding: 2px 0;
+    padding: var(--space-05) 0;
     border: 0;
     background: none;
-    color: var(--accent-strong);
+    color: var(--color-text-link);
     text-decoration: underline;
     cursor: pointer;
   }
 
   ul {
     display: grid;
-    gap: 12px;
+    gap: var(--space-2);
     align-content: start;
   }
 
   li {
     display: flex;
-    gap: 12px;
+    gap: var(--space-2);
   }
 
   li > div {
     display: grid;
     flex: 1;
-    gap: 5px;
+    gap: var(--space-1);
     min-width: 0;
   }
 
   h3 {
-    font-size: 0.95rem;
+    font-size: var(--font-size-4);
   }
 
   @media (max-width: 999px) {

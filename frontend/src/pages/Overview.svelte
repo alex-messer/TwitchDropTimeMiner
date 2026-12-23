@@ -127,7 +127,7 @@
   .card,
   .campaign {
     display: grid;
-    gap: 12px;
+    gap: var(--space-2);
     align-content: start;
   }
 
@@ -136,18 +136,18 @@
   }
 
   .current {
-    padding: 20px;
+    padding: var(--space-4);
   }
 
   .current > :global(progress) {
     height: 14px;
-    border-radius: 7px;
+    border-radius: var(--border-radius-rounded);
   }
 
   .reward {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: var(--space-3);
   }
 
   .reward > div {
@@ -156,53 +156,53 @@
   }
 
   .percent {
-    font-size: 2rem;
-    font-weight: 700;
-    color: var(--accent-strong);
+    font-size: var(--font-size-1);
+    font-weight: var(--font-weight-semibold);
+    color: var(--color-text-link);
     white-space: nowrap;
   }
 
   .campaign {
-    margin-top: 6px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    margin-top: var(--space-1);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border-base);
   }
 
   .nothing {
-    padding: 28px 0;
-    font-size: 1.2rem;
+    padding: var(--space-6) 0;
+    font-size: var(--font-size-3);
   }
 
   .columns {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: var(--gap);
+    gap: var(--space-3);
   }
 
   .channel {
-    font-size: 1.25rem;
-    font-weight: 600;
+    font-size: var(--font-size-3);
+    font-weight: var(--font-weight-semibold);
   }
 
   ol {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-    gap: 12px;
+    gap: var(--space-2);
   }
 
   ol li {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--space-2);
   }
 
   .small {
-    font-size: 0.87rem;
+    font-size: var(--font-size-5);
   }
 
   .log {
     display: grid;
-    gap: 4px;
+    gap: var(--space-1);
   }
 
   .log span {
@@ -215,12 +215,12 @@
     }
 
     .current {
-      padding: 16px;
+      padding: var(--space-3);
     }
 
     .reward {
       flex-wrap: wrap;
-      gap: 12px;
+      gap: var(--space-2);
     }
 
     .reward > :global(img) {

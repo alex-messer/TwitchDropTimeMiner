@@ -1,0 +1,85 @@
+/*
+ * The design tokens of Twitch. Where the names and values come from, and which of them are our
+ * own, is listed in docs/design-tokens.md. Components only use these, and no values of their own.
+ */
+:root {
+  --font-base: 'Inter Variable', Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-size-1: 28px;
+  --font-size-2: 22px;
+  --font-size-3: 18px;
+  --font-size-4: 14px;
+  --font-size-5: 12px;
+  --font-size-6: 10.5px;
+  --font-weight-normal: 400;
+  --font-weight-semibold: 600;
+  --line-height-body: 1.4;
+  --line-height-heading: 1.25;
+
+  --space-05: 2px;
+  --space-1: 5px;
+  --space-2: 10px;
+  --space-3: 15px;
+  --space-4: 20px;
+  --space-6: 30px;
+
+  --border-radius-medium: 4px;
+  --border-radius-large: 6px;
+  --border-radius-rounded: 9000px;
+
+  --button-size-default: 32px;
+  --button-size-touch: 44px;
+
+  --color-text-button-primary: #ffffff;
+  --color-background-button-primary-default: #9147ff;
+  --color-background-button-primary-hover: #772ce8;
+  --color-background-alert: #bb1411;
+  --color-text-overlay: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-background-body: #0e0e10;
+  --color-background-base: #18181b;
+  --color-background-alt-2: #26262c;
+  --color-background-selected: #2f2448;
+  --color-background-input: #18181b;
+  --color-background-progress: #3a3a3d;
+  --color-background-button-secondary-default: #2f2f35;
+  --color-background-button-secondary-hover: #3a3a3d;
+  --color-text-base: #efeff1;
+  --color-text-alt-2: #adadb8;
+  --color-text-link: #bf94ff;
+  --color-fill-brand: #9147ff;
+  --color-fill-success: #00f593;
+  --color-text-success: #00f593;
+  --color-text-warn: #ffd84a;
+  --color-text-error: #ff8280;
+  --color-border-base: #3a3a3d;
+  --color-border-input: #898997;
+  --color-border-input-focus: #a970ff;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-background-body: #f7f7f8;
+  --color-background-base: #ffffff;
+  --color-background-alt-2: #efeff1;
+  --color-background-selected: #efe5ff;
+  --color-background-input: #ffffff;
+  --color-background-progress: #dedee3;
+  --color-background-button-secondary-default: #efeff1;
+  --color-background-button-secondary-hover: #dedee3;
+  --color-text-base: #0e0e10;
+  --color-text-alt-2: #53535f;
+  --color-text-link: #5c16c5;
+  --color-fill-brand: #9147ff;
+  --color-fill-success: #00805a;
+  --color-text-success: #00693e;
+  --color-text-warn: #7a5200;
+  --color-text-error: #bb1411;
+  --color-border-base: #dedee3;
+  --color-border-input: #848494;
+  --color-border-input-focus: #772ce8;
+}

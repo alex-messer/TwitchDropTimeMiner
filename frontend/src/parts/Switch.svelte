@@ -24,8 +24,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    min-height: 44px;
+    gap: var(--space-3);
+    min-height: var(--button-size-touch);
     cursor: pointer;
   }
 
@@ -35,9 +35,9 @@
     width: 42px;
     height: 24px;
     margin: 0;
-    border: 1px solid var(--control-line);
-    border-radius: 12px;
-    background: var(--bg);
+    border: 1px solid var(--color-border-input);
+    border-radius: var(--border-radius-rounded);
+    background: var(--color-background-input);
     appearance: none;
     cursor: pointer;
   }
@@ -49,17 +49,17 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: var(--muted);
+    background: var(--color-text-alt-2);
     content: '';
   }
 
   input:checked {
-    border-color: var(--accent);
-    background: var(--accent);
+    border-color: var(--color-border-input-focus);
+    background: var(--color-fill-brand);
   }
 
   input:checked::after {
     inset-inline-start: 21px;
-    background: var(--on-accent);
+    background: var(--color-text-button-primary);
   }
 </style>

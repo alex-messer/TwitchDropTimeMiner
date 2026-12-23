@@ -55,7 +55,7 @@
 <style>
   .card {
     display: grid;
-    gap: 10px;
+    gap: var(--space-2);
     justify-items: start;
   }
 

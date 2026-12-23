@@ -25,16 +25,16 @@
   section {
     display: grid;
     justify-items: center;
-    gap: 14px;
-    margin-bottom: var(--gap);
-    padding: 32px var(--gap);
-    border-color: var(--accent);
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    padding: var(--space-6) var(--space-3);
+    border-color: var(--color-border-input-focus);
     text-align: center;
   }
 
   .code {
-    font-size: 2.2rem;
-    font-weight: 700;
+    font-size: var(--font-size-1);
+    font-weight: var(--font-weight-semibold);
     letter-spacing: 0.16em;
     user-select: all;
   }

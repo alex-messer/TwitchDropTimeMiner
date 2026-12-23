@@ -85,15 +85,15 @@
 
 <style>
   .page {
-    gap: 10px;
+    gap: var(--space-2);
   }
 
   article {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 16px;
+    gap: var(--space-3);
     align-items: center;
-    padding: 12px var(--gap);
+    padding: var(--space-2) var(--space-3);
     content-visibility: auto;
     contain-intrinsic-size: auto 98px;
   }
@@ -102,9 +102,9 @@
     padding: 0;
     border: 0;
     background: none;
-    color: var(--accent-strong);
-    font-size: 1.05rem;
-    font-weight: 600;
+    color: var(--color-text-link);
+    font-size: var(--font-size-4);
+    font-weight: var(--font-weight-semibold);
     text-align: start;
     cursor: pointer;
   }
@@ -118,23 +118,23 @@
   dl {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 10px;
+    gap: var(--space-2);
   }
 
   dt {
-    font-size: 0.82rem;
+    font-size: var(--font-size-5);
   }
 
   dd {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
 
   .good {
-    color: var(--good);
+    color: var(--color-text-success);
   }
 
   .bad {
-    color: var(--bad);
+    color: var(--color-text-error);
   }
 
   @media (max-width: 899px) {
