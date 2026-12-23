@@ -411,21 +411,12 @@ jobs:
   update_releases_page:
     name: Upload builds to Releases
     # builds of any other branch are only available as artifacts of their run
-    # macOS runners are often unavailable, in which case the job is cancelled after 15 minutes.
-    # Its package is left out then, while a build that failed still prevents the release.
-    # always() is needed, since cancelled() is also true if only the macOS job was cancelled.
-    if: >-
-      always()
-      && github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-      && needs.windows.result == 'success'
-      && needs.linux-pyinstaller.result == 'success'
-      && needs.linux-appimage.result == 'success'
-      && contains(fromJSON('["success", "cancelled"]'), needs.macos.result)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    # macOS isn't a part of this, since its runners are often unavailable. See the job below.
     needs:
       - windows
       - linux-pyinstaller
       - linux-appimage
-      - macos
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -471,3 +462,32 @@ jobs:
           prerelease: true
           removeArtifacts: true
           tag: dev-build
+
+  update_releases_page_macos:
+    name: Upload the macOS build to Releases
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs:
+      - macos
+      - update_releases_page
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the macOS package
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Twitch.*MacOS*
+          path: artifacts
+
+      - name: Add it to the release
+        run: |
+          # a newer build may have replaced the release in the meantime
+          RELEASED="$(gh api "repos/$GITHUB_REPOSITORY/commits/dev-build" --jq .sha)"
+          if [ "$RELEASED" != "$GITHUB_SHA" ]; then
+            echo "The release belongs to $RELEASED; skipping upload"
+            exit 0
+          fi
+          gh release upload dev-build artifacts/*/* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GITHUB_TOKEN: ${{github.token}}
