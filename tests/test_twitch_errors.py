@@ -89,6 +89,22 @@ def test_inventory_without_any_details_is_empty(run):
     run(scenario)
 
 
+def test_reload_forgets_campaigns_that_are_gone(run):
+    async def scenario(client):
+        client._campaigns["gone"] = MagicMock(name="campaign")
+        client.gql_request = AsyncMock(side_effect=[
+            {"data": {"currentUser": {"inventory": {
+                "dropCampaignsInProgress": None, "gameEventDrops": [],
+            }}}},
+            {"data": {"currentUser": {"dropCampaigns": None}}},
+        ])
+        await client.fetch_inventory()
+        assert client._campaigns == {}
+        client._mnt_task.cancel()
+
+    run(scenario)
+
+
 def test_unknown_game_has_no_channels(run, caplog):
     async def scenario(client):
         answer(client, {"data": {"game": None}})
