@@ -216,6 +216,30 @@ class GUISettings(TypedDict):
     reload_text: str
 
 
+class GUINotifications(TypedDict):
+    name: str
+    hint: str
+    # the events, see notifications.py
+    claimed_drop: str
+    fatal_error: str
+    test: str
+    webhook: str
+    webhook_url: str
+    invalid_webhook: str
+    email: str
+    smtp_host: str
+    smtp_port: str
+    smtp_user: str
+    smtp_password: str
+    smtp_from: str
+    smtp_to: str
+    send_test: str
+    test_text: str
+    sending: str
+    sent: str
+    not_sent: str
+
+
 class GUIHelpLinks(TypedDict):
     name: str
     inventory: str
@@ -286,6 +310,7 @@ class GUIMessages(TypedDict):
     inventory: GUIInventory
     followers: GUIFollowers
     settings: GUISettings
+    notifications: GUINotifications
     help: GUIHelp
     web: GUIWeb
 
@@ -491,6 +516,28 @@ default_translation: Translation = {
             "exclude": "Exclude",
             "reload": "Reload",
             "reload_text": "Most changes require a reload to take an immediate effect: ",
+        },
+        "notifications": {
+            "name": "Notifications",
+            "hint": "Save changes before you send a test message.",
+            "claimed_drop": "Claimed drop",
+            "fatal_error": "Fatal error",
+            "test": "Test",
+            "webhook": "Webhook (Discord, Slack)",
+            "webhook_url": "Webhook address",
+            "invalid_webhook": "The webhook address has to start with https:// or http://",
+            "email": "Email",
+            "smtp_host": "Mail server (SMTP)",
+            "smtp_port": "Port",
+            "smtp_user": "Username",
+            "smtp_password": "Password",
+            "smtp_from": "Sender (the username if empty)",
+            "smtp_to": "Recipient",
+            "send_test": "Send a test message",
+            "test_text": "The notifications of Twitch Drops Miner work.",
+            "sending": "Sending...",
+            "sent": "The test message was sent.",
+            "not_sent": "The test message wasn't sent everywhere. Diagnostics shows the reason.",
         },
         "help": {
             "links": {

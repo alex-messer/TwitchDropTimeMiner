@@ -6,8 +6,10 @@ from types import SimpleNamespace
 from yarl import URL
 
 from constants import PriorityMode
+from notifications import default_notifications
 from web_state import (
-    LOG_LINES, Store, load_snapshot, mask_proxy, settings_item, unmask_proxy
+    LOG_LINES, Store, load_snapshot, mask_proxy, notifications_item, settings_item,
+    unmask_notifications, unmask_proxy
 )
 
 
@@ -71,6 +73,7 @@ def test_proxy_password_never_leaves():
         extend_streaks=True, enable_badges_emotes=False, available_drops_check=False,
         priority_mode=PriorityMode.PRIORITY_ONLY, priority=["b", "a"], exclude={"d", "c"},
         proxy=URL("http://user:secret@localhost:8080"), cookies="other",
+        notifications=default_notifications,
     )
     item = settings_item(settings, autostart=False)
     assert "secret" not in json.dumps(item)
@@ -93,3 +96,31 @@ def test_unusable_snapshots_are_ignored(tmp_path):
     for content in ("", "[]", "{}", '{"schema": 0, "images": {}, "campaigns": []}'):
         path.write_text(content)
         assert load_snapshot(path) is None
+
+
+def notifications(**changes):
+    return {**default_notifications, **changes}
+
+
+def test_notification_secrets_never_leave():
+    config = notifications(
+        webhook_url="https://discord.test/api/webhooks/1/secret", smtp_password="secret"
+    )
+    item = notifications_item(config)
+    assert "secret" not in json.dumps(item)
+    assert item["webhook_url"] == "https://discord.test/***"
+    assert item["smtp_password"] == "***"
+    # saving them as they were shown keeps them
+    assert unmask_notifications(item, config) == config
+    assert notifications_item(notifications()) == notifications()
+    # a file that was edited by hand must not break the interface
+    assert notifications_item(notifications(webhook_url="secret"))["webhook_url"] == "***"
+
+
+def test_mail_password_is_only_restored_for_the_same_server():
+    config = notifications(smtp_host="mail.test", smtp_password="secret")
+    item = {**notifications_item(config), "smtp_host": "evil.test"}
+    assert unmask_notifications(item, config)["smtp_password"] == ""
+    # new ones replace the old ones
+    item = notifications(webhook_url="https://new.test/1", smtp_password="new")
+    assert unmask_notifications(item, config) == item

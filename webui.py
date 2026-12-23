@@ -16,6 +16,7 @@ from autostart import Autostart
 from dialogs import show_error
 from followers import FollowerTracker
 from window_process import WindowProcess
+from notifications import Event, InvalidWebhook, notify, parse_notifications
 from web_server import CommandError, WebServer
 from utils import find_access_token, json_save, webopen
 from constants import (
@@ -38,6 +39,7 @@ from web_state import (
     follower_item,
     load_snapshot,
     settings_item,
+    unmask_notifications,
     unmask_proxy,
 )
 
@@ -50,6 +52,7 @@ if TYPE_CHECKING:
     from followers import FollowedChannel
     from constants import JsonType
     from inventory import DropsCampaign, TimedDrop
+    from notifications import NotificationSettings
 
 
 logger = logging.getLogger("TwitchDrops")
@@ -299,6 +302,7 @@ class WebUI:
         self.store.set("languages", list(_.languages))
         self.store.set("can_minimize", TrayIcon.SUPPORTED)
         self.store.set("games", [])
+        self.store.set("notification_test", "")
         self.clear_drop()
         self._update_settings()
         self._handler = _LogHandler(self)
@@ -450,6 +454,7 @@ class WebUI:
             "refresh_followers": self._refresh_followers,
             "set_setting": self._set_setting,
             "open_url": self._open_url,
+            "test_notification": self._request_test_notification,
             "minimize": self._request_minimize,
             "login": self.login.submit,
             "logout": self._logout,
@@ -483,6 +488,16 @@ class WebUI:
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             raise CommandError("Only websites can be opened")
         webopen(url)
+
+    def _request_test_notification(self) -> None:
+        self._create_task(self._test_notification())
+
+    async def _test_notification(self) -> None:
+        self.store.set("notification_test", _("gui", "notifications", "sending"))
+        text = _("gui", "notifications", "test_text")
+        is_sent = await notify(self.twitch.settings, Event.TEST, text)
+        result = "sent" if is_sent else "not_sent"
+        self.store.set("notification_test", _("gui", "notifications", result))
 
     def _request_minimize(self) -> None:
         if not self.tray.SUPPORTED:
@@ -525,6 +540,8 @@ class WebUI:
             if not settings.set_proxy(raw_url) and raw_url:
                 settings.proxy = previous
                 raise CommandError(_("gui", "web", "invalid_proxy"))
+        elif key == "notifications":
+            settings.notifications = self._parse_notifications(value)
         elif key in ("priority", "exclude") and is_game_list(value):
             # keep the order, but without duplicates
             games = list(dict.fromkeys(value))
@@ -532,6 +549,15 @@ class WebUI:
         else:
             raise CommandError(f"Invalid setting: {key}")
         self._update_settings()
+
+    def _parse_notifications(self, value: object) -> NotificationSettings:
+        try:
+            config = parse_notifications(value)
+        except InvalidWebhook as exc:
+            raise CommandError(_("gui", "notifications", "invalid_webhook")) from exc
+        except ValueError as exc:
+            raise CommandError(str(exc)) from exc
+        return unmask_notifications(config, self.twitch.settings.notifications)
 
 
 def is_game_list(value: object) -> bool:

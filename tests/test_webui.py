@@ -12,6 +12,7 @@ import pytest
 
 import webui
 from constants import CALL, State
+from settings import default_settings
 from web_server import CommandError
 from tools.demo import DemoTwitch, fill, make_settings, use_folder
 
@@ -147,6 +148,7 @@ def test_switching_the_channel(run):
     ("set_setting", {"key": "priority", "value": [1]}),
     ("set_setting", {"key": "proxy", "value": "nothing"}),
     ("set_setting", {"key": ["proxy"], "value": ""}),
+    ("set_setting", {"key": "notifications", "value": {"webhook_url": ""}}),
 ])
 def test_invalid_commands_change_nothing(run, name, args):
     async def scenario(twitch, ui):
@@ -272,3 +274,39 @@ def test_window_colors_match_the_page():
     for theme, color in webui.BACKGROUNDS.items():
         block = tokens.partition(f"[data-theme='{theme}']")[2].partition("}")[0]
         assert f"--color-background-body: {color};" in block
+
+
+def test_notification_settings(run):
+    async def scenario(twitch, ui):
+        def change(**changes):
+            value = {**ui.store.full()["settings"]["notifications"], **changes}
+            ui.run_command("set_setting", {"key": "notifications", "value": value})
+            return ui.store.full()["settings"]["notifications"]
+
+        assert change(webhook_url="https://hook.test/secret")["webhook_url"] == (
+            "https://hook.test/***"
+        )
+        assert change(webhook_events=["fatal_error"])["webhook_events"] == ["fatal_error"]
+        assert twitch.settings.notifications["webhook_url"] == "https://hook.test/secret"
+        with pytest.raises(CommandError, match="https://"):
+            change(webhook_url="hook.test")
+        assert twitch.settings.notifications["webhook_url"] == "https://hook.test/secret"
+        assert "secret" not in json.dumps(ui.store.full())
+
+    run(scenario)
+    # the defaults are shared by everything that loads settings
+    assert default_settings["notifications"]["webhook_url"] == ""
+
+
+@pytest.mark.parametrize("sent, text", [(True, "sent"), (False, "not_sent")])
+def test_test_notification_shows_its_result(run, monkeypatch, sent, text):
+    async def scenario(twitch, ui):
+        notify = AsyncMock(return_value=sent)
+        monkeypatch.setattr(webui, "notify", notify)
+        assert ui.store.full()["notification_test"] == ""
+        ui.run_command("test_notification", {})
+        await asyncio.sleep(0.01)
+        assert notify.await_args.args[:2] == (twitch.settings, webui.Event.TEST)
+        assert ui.store.full()["notification_test"] == webui._("gui", "notifications", text)
+
+    run(scenario)

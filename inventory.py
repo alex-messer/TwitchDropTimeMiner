@@ -13,6 +13,7 @@ from translate import _
 from channel import Channel
 from utils import timestamp, Game
 from exceptions import GQLException
+from notifications import Event, notify_soon
 from constants import GQL_QUERIES, MAX_EXTRA_MINUTES, URLType, State
 
 if TYPE_CHECKING:
@@ -179,6 +180,7 @@ class BaseDrop:
                 _("status", "claimed_drop").format(drop=claim_text.replace('\n', ' '))
             )
             self._twitch.gui.tray.notify(claim_text, _("gui", "tray", "notification_title"))
+            notify_soon(self._twitch.settings, Event.CLAIMED_DROP, claim_text)
         else:
             logger.error(f"Drop claim has potentially failed! Drop ID: {self.id}")
         return result

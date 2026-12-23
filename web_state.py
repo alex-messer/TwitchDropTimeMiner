@@ -16,6 +16,7 @@ from typing import Any, Literal, TypedDict, TYPE_CHECKING
 from yarl import URL
 
 from constants import JsonType
+from notifications import NotificationSettings, is_website
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -32,7 +33,7 @@ logger = logging.getLogger("TwitchDrops")
 # has to be increased with every incompatible change
 SCHEMA_VERSION = 1
 LOG_LINES = 500
-PASSWORD_MASK = "***"
+MASK = "***"
 
 Item = JsonType
 Collection = Literal["channels", "campaigns", "followers", "websockets", "log"]
@@ -148,7 +149,7 @@ def follower_item(channel: FollowedChannel) -> Item:
 
 def mask_proxy(proxy: URL) -> str:
     if proxy.password:
-        proxy = proxy.with_password(PASSWORD_MASK)
+        proxy = proxy.with_password(MASK)
     return str(proxy)
 
 
@@ -159,6 +160,43 @@ def unmask_proxy(raw_url: str, current: URL) -> str:
     if current.password and raw_url == mask_proxy(current):
         return str(current)
     return raw_url
+
+
+def _mask_webhook(address: str) -> str:
+    if not address:
+        return ""
+    # everyone who knows the rest of the address can use it
+    return f"{URL(address).origin()}/{MASK}" if is_website(address) else MASK
+
+
+def notifications_item(config: NotificationSettings) -> NotificationSettings:
+    return {
+        "webhook_url": _mask_webhook(config["webhook_url"]),
+        "webhook_events": config["webhook_events"],
+        "smtp_host": config["smtp_host"],
+        "smtp_port": config["smtp_port"],
+        "smtp_user": config["smtp_user"],
+        "smtp_password": MASK if config["smtp_password"] else "",
+        "smtp_from": config["smtp_from"],
+        "smtp_to": config["smtp_to"],
+        "email_events": config["email_events"],
+    }
+
+
+def unmask_notifications(
+    new: NotificationSettings, current: NotificationSettings
+) -> NotificationSettings:
+    """
+    Puts the real webhook address and password back, if they weren't changed.
+    The password is dropped if it would be sent to a different server.
+    """
+    result = new.copy()
+    if new["webhook_url"] == _mask_webhook(current["webhook_url"]):
+        result["webhook_url"] = current["webhook_url"]
+    if new["smtp_password"] == MASK:
+        is_same_server = new["smtp_host"] == current["smtp_host"]
+        result["smtp_password"] = current["smtp_password"] if is_same_server else ""
+    return result
 
 
 def settings_item(settings: Settings, *, autostart: bool) -> Item:
@@ -177,6 +215,7 @@ def settings_item(settings: Settings, *, autostart: bool) -> Item:
         "priority": list(settings.priority),
         "exclude": sorted(settings.exclude),
         "proxy": mask_proxy(settings.proxy),
+        "notifications": notifications_item(settings.notifications),
     }
 
 

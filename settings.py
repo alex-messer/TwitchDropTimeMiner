@@ -6,6 +6,7 @@ from yarl import URL
 
 from utils import json_load, json_save
 from constants import SETTINGS_PATH, DEFAULT_LANG, PriorityMode
+from notifications import NotificationSettings, default_notifications
 
 if TYPE_CHECKING:
     from main import ParsedArgs
@@ -26,6 +27,7 @@ class SettingsFile(TypedDict):
     enable_badges_emotes: bool
     available_drops_check: bool
     priority_mode: PriorityMode
+    notifications: NotificationSettings
 
 
 default_settings: SettingsFile = {
@@ -44,6 +46,7 @@ default_settings: SettingsFile = {
     "enable_badges_emotes": False,
     "available_drops_check": False,
     "priority_mode": PriorityMode.PRIORITY_ONLY,
+    "notifications": default_notifications,
 }
 
 
@@ -72,6 +75,7 @@ class Settings:
     enable_badges_emotes: bool
     available_drops_check: bool
     priority_mode: PriorityMode
+    notifications: NotificationSettings
 
     PASSTHROUGH = ("_settings", "_args", "_altered")
 

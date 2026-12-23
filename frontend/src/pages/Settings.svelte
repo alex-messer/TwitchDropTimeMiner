@@ -5,6 +5,7 @@
   import type { Store } from '../lib/store.svelte';
   import GameList from '../parts/GameList.svelte';
   import Icon from '../parts/Icon.svelte';
+  import NotificationForm from '../parts/NotificationForm.svelte';
   import Switch from '../parts/Switch.svelte';
 
   const { store, open }: { store: Store; open: (page: PageName) => void } = $props();
@@ -134,6 +135,7 @@
     <div class="page">
       <GameList {store} name="priority" />
       <GameList {store} name="exclude" />
+      <NotificationForm {store} />
     </div>
   </div>
 </div>

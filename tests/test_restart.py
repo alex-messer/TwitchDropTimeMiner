@@ -10,6 +10,7 @@ import pytest
 import twitch as twitch_module
 from constants import MAX_RESTARTS, State
 from exceptions import CaptchaRequired, LoginException
+from notifications import Event
 from twitch import Twitch
 from utils import task_wrapper
 
@@ -175,3 +176,36 @@ def test_crashed_websocket_can_be_stopped(run):
         await client.websocket.stop(clear_topics=True)
 
     run(scenario)
+
+
+@pytest.mark.parametrize("error, auto_restart, count", [
+    (RuntimeError("boom"), False, 1),
+    (RuntimeError("boom"), True, 1 + MAX_RESTARTS),
+    (LoginException("no cookies.jar"), True, 1),
+])
+def test_every_crash_sends_a_notification(run, monkeypatch, error, auto_restart, count):
+    notify = AsyncMock()
+    monkeypatch.setattr(twitch_module, "notify", notify)
+
+    async def scenario(client):
+        sessions(client, error)
+        with pytest.raises(type(error)):
+            await client.run()
+
+    run(scenario, auto_restart=auto_restart)
+    assert notify.await_count == count
+    settings, event, message = notify.await_args.args
+    assert event is Event.FATAL_ERROR
+    assert str(error) in message
+
+
+def test_regular_exit_sends_no_notification(run, monkeypatch):
+    notify = AsyncMock()
+    monkeypatch.setattr(twitch_module, "notify", notify)
+
+    async def scenario(client):
+        sessions(client, None)
+        await client.run()
+
+    run(scenario)
+    assert not notify.called

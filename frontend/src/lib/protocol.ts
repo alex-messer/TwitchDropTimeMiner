@@ -94,6 +94,22 @@ export interface Login {
 
 export type PriorityMode = 'priority_only' | 'ending_soonest' | 'low_avbl_first';
 
+export type NotificationEvent = 'claimed_drop' | 'fatal_error';
+
+export interface Notifications {
+  /** Only the host is real, as long as it's the saved one. */
+  webhook_url: string;
+  webhook_events: NotificationEvent[];
+  smtp_host: string;
+  smtp_port: number;
+  smtp_user: string;
+  /** Replaced by a mask, as long as it's the saved one. */
+  smtp_password: string;
+  smtp_from: string;
+  smtp_to: string;
+  email_events: NotificationEvent[];
+}
+
 export interface Settings {
   language: string;
   web_dark_mode: boolean;
@@ -109,6 +125,7 @@ export interface Settings {
   priority: string[];
   exclude: string[];
   proxy: string;
+  notifications: Notifications;
 }
 
 export type BooleanSetting = {
@@ -130,6 +147,8 @@ export interface Values {
   login: Login;
   stale: boolean;
   games: string[];
+  /** The result of the last test message. */
+  notification_test: string;
   watching: string | null;
   selected: string | null;
   followers_status: string;
@@ -159,7 +178,7 @@ export type Message = { kind: 'state'; state: FullState } | { kind: 'updates'; u
 
 export type Command =
   | { name: 'switch_channel'; id: string | null }
-  | { name: 'reload' | 'refresh_followers' | 'minimize' | 'logout' | 'quit' }
+  | { name: 'reload' | 'refresh_followers' | 'test_notification' | 'minimize' | 'logout' | 'quit' }
   | { name: 'open_url'; url: string }
   | { name: 'login'; address: string }
   | { name: 'set_setting'; key: keyof Settings; value: Settings[keyof Settings] };

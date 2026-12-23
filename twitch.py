@@ -20,6 +20,7 @@ from channel import Channel, Stream
 from websocket import WebsocketPool
 from inventory import DropsCampaign
 from countdown import MinuteCountdown
+from notifications import Event, notify
 from exceptions import (
     ExitRequest,
     GQLException,
@@ -589,11 +590,10 @@ class Twitch:
                 await self.shutdown()
             except ExitRequest:
                 break
-            except LoginException:
-                # only the user can solve this one
-                raise
-            except Exception:
-                if not self._can_restart():
+            except Exception as exc:
+                await notify(self.settings, Event.FATAL_ERROR, f"{type(exc).__name__}: {exc}")
+                # only the user can solve problems with the login
+                if isinstance(exc, LoginException) or not self._can_restart():
                     raise
                 logger.exception("The miner has crashed")
                 await self._prepare_restart()

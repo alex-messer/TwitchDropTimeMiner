@@ -181,6 +181,28 @@
             "reload": "Neu laden",
             "reload_text": "Die meisten Änderungen erfordern ein neu laden, um sofort wirksam zu werden: "
         },
+        "notifications": {
+            "name": "Benachrichtigungen",
+            "hint": "Speichere Änderungen, bevor du eine Testnachricht sendest.",
+            "claimed_drop": "Drop abgeholt",
+            "fatal_error": "Schwerer Fehler",
+            "test": "Test",
+            "webhook": "Webhook (Discord, Slack)",
+            "webhook_url": "Webhook-Adresse",
+            "invalid_webhook": "Die Webhook-Adresse muss mit https:// oder http:// beginnen",
+            "email": "E-Mail",
+            "smtp_host": "Mailserver (SMTP)",
+            "smtp_port": "Port",
+            "smtp_user": "Benutzername",
+            "smtp_password": "Passwort",
+            "smtp_from": "Absender (leer: der Benutzername)",
+            "smtp_to": "Empfänger",
+            "send_test": "Testnachricht senden",
+            "test_text": "Die Benachrichtigungen von Twitch Drops Miner funktionieren.",
+            "sending": "Wird gesendet...",
+            "sent": "Die Testnachricht wurde gesendet.",
+            "not_sent": "Die Testnachricht kam nicht überall an. Den Grund zeigt die Diagnose."
+        },
         "help": {
             "links": {
                 "name": "Hilfreiche Links",
