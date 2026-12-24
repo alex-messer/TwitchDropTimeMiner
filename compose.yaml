@@ -1,8 +1,9 @@
 # See docs/docker.md for the login, which is needed before the first start
 services:
   main:
+    image: ghcr.io/alex-messer/twitchdroptimeminer:dev
+    # only used by "docker compose build", from the source code
     build: .
-    image: twitch-drops-miner
     # also after the computer was restarted
     restart: unless-stopped
     # Docker keeps everything otherwise
