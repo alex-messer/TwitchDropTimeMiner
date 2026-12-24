@@ -56,7 +56,11 @@ By default, only games on the priority list are mined. To mine others as well, c
 
 ## Running without a window
 
-Logging in needs a window. Log in once without `--headless`, copy the `cookies.jar` file into the folder of the application on the server, and start it there with `--headless`. Everything that happens is written to the console.
+Start the application with `--headless` in a terminal. Without a login, it shows the address of the login page and waits for you to paste the address you end up on. Everything that happens is written to the console.
+
+On Windows, the login needs the window. Log in once without `--headless`, or copy the `cookies.jar` file of another computer into the folder of the application.
+
+Without a login and without a terminal, for example as a service, the application reports the problem once and waits. Log in from a terminal, and start it again.
 
 ## Command line
 
