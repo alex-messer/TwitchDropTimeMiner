@@ -101,7 +101,7 @@ The application stores its files in its own folder, or in the one that the envir
 ### Linux
 
 - There's an AppImage and a PyInstaller file, each for `x86_64` and `aarch64`. If you're unsure, use the AppImage.
-- Make the downloaded file executable before the first start, for example with `chmod +x Twitch.Drops.Miner.Linux-x86_64.AppImage`.
+- Make the downloaded file executable before the first start, for example with `chmod +x Twitch.Drops.Miner.x86_64.AppImage`.
 - Both need `glibc` 2.35 or newer. The window also needs a running desktop.
 
 ## Running from source
