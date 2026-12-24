@@ -201,6 +201,22 @@ jobs:
           name: Twitch.Drops.Miner.Windows
           path: Twitch.Drops.Miner.Windows.zip
 
+      # NOTE: built after the release folder on purpose, because it isn't a part of the release
+      - name: Create the prototype of docs/parallel-campaigns.md
+        run: |
+          pyinstaller --onefile --console --paths . --name "Parallel Watch" --specpath build tools/parallel_watch.py
+          # there's no login, so all it can do is to start and to say so
+          $Output = '' | & "dist/Parallel Watch.exe"
+          if (-not ($Output -match "There's no login")) { throw "Unexpected output: $Output" }
+          exit 0
+
+      - name: Upload the prototype
+        uses: actions/upload-artifact@v4
+        with:
+          if-no-files-found: error
+          name: Prototype.Parallel.Watch.Windows
+          path: dist/Parallel Watch.exe
+
   macos:
     name: macOS
     runs-on: macos-latest

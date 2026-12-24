@@ -17,8 +17,9 @@ channels as possible so that every open campaign has one, watches all of them at
 the minutes Twitch has counted before and after.
 
 1. Close the miner, and don't watch anything on Twitch with the same account.
-2. Run `python tools/parallel_watch.py` from the source code. If the `cookies.jar` file of the miner
-   is in another folder, set `TDM_DATA_DIR` to that folder first.
+2. On Windows, put `Parallel Watch.exe` next to the `cookies.jar` file of the miner and start it.
+   It's the artifact `Prototype.Parallel.Watch.Windows` of the build. From the source code, run
+   `python tools/parallel_watch.py`, and set `TDM_DATA_DIR` if `cookies.jar` is in another folder.
 3. After 15 minutes it prints the minutes of every game, and one of these results:
 
 | Result | Meaning |

@@ -3,8 +3,9 @@ Prototype: watches a channel for every available campaign at once, and measures 
 
     python tools/parallel_watch.py [--minutes N]
 
-It uses the login of the miner, which must not run at the same time. TDM_DATA_DIR selects the
-folder with the cookies.jar file, the default is the one of the source code.
+It uses the login of the miner, which must not run at the same time. The cookies.jar file is
+expected next to the packaged prototype, or in the folder of the source code. TDM_DATA_DIR selects
+another folder.
 See docs/parallel-campaigns.md.
 """
 from __future__ import annotations
@@ -13,16 +14,19 @@ import sys
 import asyncio
 import logging
 import argparse
+import traceback
 from enum import Enum
 from time import monotonic
 from asyncio import sleep
 from pathlib import Path
+from contextlib import suppress
 from collections import Counter
 from types import SimpleNamespace
 from typing import NamedTuple, TYPE_CHECKING
 
 ROOT = Path(__file__).resolve().parent.parent
-if __name__ == "__main__":
+IS_FROZEN = hasattr(sys, "_MEIPASS")
+if __name__ == "__main__" and not IS_FROZEN:
     sys.path.insert(0, str(ROOT))
     # the paths of the application are based on this
     sys.argv[0] = str(ROOT / "main.py")
@@ -198,20 +202,39 @@ async def main(minutes: float) -> int:
     return 0
 
 
-if __name__ == "__main__":
+def start() -> int:
     parser = argparse.ArgumentParser(
-        prog=Path(__file__).name, description="Watches a channel for every campaign at once."
+        prog=Path(sys.executable if IS_FROZEN else __file__).name,
+        description="Watches a channel for every campaign at once.",
     )
     parser.add_argument("--minutes", type=float, default=15, help="how long to watch")
     minutes = parser.parse_args().minutes
     if not minutes >= 5:
         parser.error("Twitch counts whole minutes, at least 5 of them are needed")
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if not COOKIES_PATH.exists():
+        print(f"There's no login, this file is missing: {COOKIES_PATH}")
+        return 1
     success, file = lock_file(LOCK_PATH)
     with file:
         if not success:
-            sys.exit("The miner is running. Close it first, or both of them watch at once.")
+            print("The miner is running. Close it first, or both of them watch at once.")
+            return 3
         try:
-            sys.exit(asyncio.run(main(minutes)))
+            return asyncio.run(main(minutes))
         except KeyboardInterrupt:
-            sys.exit(130)
+            return 130
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(start())
+    except Exception:
+        # NOTE: has to be shown before the pause below
+        traceback.print_exc()
+        sys.exit(1)
+    finally:
+        if IS_FROZEN:
+            # the console closes with the process, if it was started with a double click
+            with suppress(EOFError, KeyboardInterrupt):
+                input("\nPress Enter to close")
