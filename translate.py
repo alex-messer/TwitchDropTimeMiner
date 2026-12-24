@@ -26,6 +26,8 @@ class StatusMessages(TypedDict):
 
 class LoginMessages(TypedDict):
     unexpected_content: str
+    terminal: str
+    saved: str
 
 
 class ErrorMessages(TypedDict):
@@ -303,6 +305,14 @@ default_translation: Translation = {
         "unexpected_content": (
             "Unexpected content type returned, usually due to being redirected. "
             "Do you need to login for internet access?"
+        ),
+        "terminal": (
+            "Open this page in a browser and log in to Twitch:\n{url}\n"
+            "After that, copy the whole address of the page you end up on, paste it here and press "
+            "Enter. It stays invisible, because it gives access to your account."
+        ),
+        "saved": (
+            "Login saved. You can keep this running, or press Ctrl+C and start it another way."
         ),
     },
     "error": {

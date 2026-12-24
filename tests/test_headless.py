@@ -12,14 +12,16 @@ import logging
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 import headless
+import twitch as twitch_module
 from headless import status_logger, HeadlessGUIManager, attach_headless_stdout
 from constants import OUTPUT_FORMATTER
-from exceptions import LoginException
+from exceptions import ExitRequest, LoginException
+from twitch import Twitch
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -80,7 +82,7 @@ def test_websocket_update_without_status_or_topics_logs_nothing(caplog):
 
 
 def test_login_form_logs_the_status(caplog):
-    form = headless._HeadlessLoginForm()
+    form = headless._HeadlessLoginForm(MagicMock())
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         form.set_can_logout(True)
         form.update("Angemeldet", 123)
@@ -91,10 +93,144 @@ def test_login_form_logs_the_status(caplog):
     ]
 
 
-def test_login_without_a_window_tells_what_to_do():
-    form = headless._HeadlessLoginForm()
+def test_login_without_a_terminal_tells_what_to_do(monkeypatch):
+    monkeypatch.setattr(sys, "stdin", None)
+    form = headless._HeadlessLoginForm(MagicMock())
     with pytest.raises(LoginException, match="cookies.jar"):
         asyncio.run(form.ask_access_token("https://example.test/login"))
+
+
+# --- login in a terminal ------------------------------------------------------------
+
+LOGIN_PAGE = "https://example.test/login"
+LOGIN_ADDRESS = b"https://www.twitch.tv/#access_token=secret123&scope=&token_type=bearer"
+needs_terminal = pytest.mark.skipif(sys.platform == "win32", reason="there's no termios")
+
+
+class Terminal:
+    """The terminal of a user, who types something as soon as the address is hidden."""
+
+    def __init__(self, user: int, application: int) -> None:
+        self._user = user
+        self._application = application
+
+    def has_echo(self) -> bool:
+        import termios
+        return bool(termios.tcgetattr(self._application)[3] & termios.ECHO)
+
+    async def type(self, *lines: bytes) -> None:
+        while self.has_echo():
+            await asyncio.sleep(0)
+        for line in lines:
+            os.write(self._user, line)
+
+    def output(self) -> bytes:
+        os.set_blocking(self._user, False)
+        try:
+            return os.read(self._user, 4096)
+        except BlockingIOError:
+            return b""
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    user, application = os.openpty()
+    with open(application, encoding="utf8") as stdin:
+        monkeypatch.setattr(sys, "stdin", stdin)
+        yield Terminal(user, application)
+    os.close(user)
+
+
+def run_with_client(scenario):
+    async def main():
+        settings = MagicMock(name="settings", proxy=None, connection_quality=1)
+        client = Twitch(settings, HeadlessGUIManager)
+        return await asyncio.wait_for(scenario(client), 5)
+    return asyncio.run(main())
+
+
+@needs_terminal
+@pytest.mark.parametrize("lines", [
+    (LOGIN_ADDRESS + b"\n",),
+    (b"https://www.twitch.tv/?error=secret123\n", b"\n", LOGIN_ADDRESS + b"\n"),
+    # not valid UTF-8
+    (b"\xff\n", LOGIN_ADDRESS + b"\n"),
+])
+def test_terminal_login_asks_until_the_address_is_right(terminal, caplog, lines):
+    async def scenario(client):
+        typing = asyncio.create_task(terminal.type(*lines))
+        token = await client.gui.login.ask_access_token(LOGIN_PAGE)
+        await typing
+        return token
+
+    with caplog.at_level(logging.DEBUG):
+        assert run_with_client(scenario) == "secret123"
+    assert terminal.has_echo()
+    assert LOGIN_PAGE in caplog.text
+    assert caplog.text.count("This isn't the address") == len(lines) - 1
+    assert "secret123" not in caplog.text
+    assert b"secret123" not in terminal.output()
+
+
+@needs_terminal
+def test_closing_the_miner_ends_the_terminal_login(terminal):
+    async def scenario(client):
+        login = asyncio.create_task(client.gui.login.ask_access_token(LOGIN_PAGE))
+        await terminal.type()
+        client.request_close()
+        with pytest.raises(ExitRequest):
+            await login
+
+    run_with_client(scenario)
+    assert terminal.has_echo()
+
+
+@needs_terminal
+def test_end_of_input_closes_the_miner(terminal):
+    async def scenario(client):
+        typing = asyncio.create_task(terminal.type(b"\x04"))
+        with pytest.raises(ExitRequest):
+            await client.gui.login.ask_access_token(LOGIN_PAGE)
+        await typing
+
+    run_with_client(scenario)
+    assert terminal.has_echo()
+
+
+@needs_terminal
+def test_terminal_login_is_confirmed_once_it_is_stored(terminal, caplog, monkeypatch, tmp_path):
+    cookies = tmp_path / "cookies.jar"
+    monkeypatch.setattr(twitch_module, "COOKIES_PATH", cookies)
+    stored_before = []
+
+    class Watcher(logging.Handler):
+        def emit(self, record):
+            if "Login saved" in record.getMessage():
+                stored_before.append("secret123" in cookies.read_text())
+                assert cookies.stat().st_mode & 0o777 == 0o600
+
+    async def scenario(client):
+        auth = client._auth_state
+        auth.device_id = "device"
+        client.request = MagicMock()
+        client.request.return_value.__aenter__ = AsyncMock(return_value=SimpleNamespace(
+            status=200,
+            json=AsyncMock(return_value={
+                "client_id": client._client_type.CLIENT_ID, "user_id": "1"
+            }),
+        ))
+        typing = asyncio.create_task(terminal.type(LOGIN_ADDRESS + b"\n"))
+        await auth.validate()
+        # every request validates the login again
+        await auth.validate()
+        await typing
+        await client.shutdown()
+
+    watcher = Watcher()
+    status_logger.addHandler(watcher)
+    with caplog.at_level(logging.INFO, logger=status_logger.name):
+        run_with_client(scenario)
+    assert stored_before == [True]
 
 
 def test_channel_list_logs_watching_only(caplog):
