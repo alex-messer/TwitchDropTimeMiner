@@ -131,8 +131,9 @@ a = Analysis(
     binaries=binaries,
     hooksconfig=hooksconfig,
     hiddenimports=hiddenimports,
-    # Pillow has optional support for it
-    excludes=["tkinter"],
+    # Pillow has optional support for these. AVIF alone is a fifth of the application, which is
+    # unpacked on every start, while the web server doesn't offer such images anyway.
+    excludes=["tkinter", "PIL._avif"],
 )
 
 # Exclude unneeded Linux libraries (supports globbing)
