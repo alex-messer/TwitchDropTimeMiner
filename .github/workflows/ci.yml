@@ -399,6 +399,15 @@ jobs:
             **⚠️ This build is not stable and may end up terminating with a fatal error. ⚠️**
             **Use at your own risk.**
 
+            | System | File |
+            | --- | --- |
+            | Windows | `Twitch Drops Miner.exe` |
+            | Linux, most computers | `Twitch Drops Miner x86_64.AppImage` |
+            | Linux on ARM, like a Raspberry Pi | `Twitch Drops Miner aarch64.AppImage` |
+
+            On Linux, make the file executable before the first start: `chmod +x Twitch.Drops.Miner.*`
+            The files without an extension are for Linux too, in case the AppImage doesn't work.
+
             - Last build date: `${{steps.vars.outputs.date_now}}`
             - Reference commit: ${{github.sha}}
           name: Development build
