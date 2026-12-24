@@ -187,10 +187,10 @@ jobs:
           python3 tools/probe.py -- "dist/Twitch Drops Miner.exe"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
+          archive: false
           if-no-files-found: error
-          name: Twitch.Drops.Miner.Windows
           path: dist/Twitch Drops Miner.exe
 
   linux-pyinstaller:
@@ -270,10 +270,10 @@ jobs:
           mv 'dist/Twitch Drops Miner' 'Twitch Drops Miner ${{matrix.arch}}'
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
+          archive: false
           if-no-files-found: error
-          name: Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}
           path: Twitch Drops Miner ${{matrix.arch}}
 
   linux-appimage:
@@ -348,10 +348,10 @@ jobs:
           mv ./*.AppImage 'Twitch Drops Miner ${{matrix.arch}}.AppImage'
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
+          archive: false
           if-no-files-found: error
-          name: Twitch.Drops.Miner.Linux.AppImage-${{matrix.arch}}
           path: Twitch Drops Miner ${{matrix.arch}}.AppImage
 
   update_releases_page:
@@ -373,10 +373,10 @@ jobs:
           echo "date_now=$(date --rfc-3339=seconds)" >> "${GITHUB_OUTPUT}"
 
       - name: Download build artifacts from previous jobs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           # only the packages, and not the web interface that's a part of them
-          pattern: Twitch.*
+          pattern: Twitch*
           path: artifacts
 
       - name: Delete the existing pre-release (if present)
