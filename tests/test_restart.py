@@ -93,6 +93,19 @@ def test_old_restarts_do_not_count(run, monkeypatch):
     run(scenario)
 
 
+def test_closing_while_the_websocket_can_not_connect(run):
+    async def scenario(client):
+        client.get_auth = AsyncMock(return_value=MagicMock(user_id=1))
+        client.websocket.start = AsyncMock(side_effect=asyncio.Event().wait)
+        running = asyncio.create_task(client.run())
+        while not client.websocket.start.await_count:
+            await asyncio.sleep(0)
+        client.request_close()
+        await asyncio.wait_for(running, 1)
+
+    run(scenario)
+
+
 def test_closing_while_waiting_for_the_restart(run, monkeypatch):
     monkeypatch.setattr(twitch_module, "RESTART_DELAY", 3600)
 
