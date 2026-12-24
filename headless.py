@@ -9,7 +9,8 @@ from contextlib import contextmanager
 from typing import TextIO, TYPE_CHECKING
 
 from translate import _
-from exceptions import ExitRequest, LoginException
+from exceptions import ExitRequest
+from notifications import Event, notify_soon
 from utils import find_access_token
 
 if TYPE_CHECKING:
@@ -95,16 +96,22 @@ class _HeadlessLoginForm:
 
     async def ask_access_token(self, page_url: URL) -> str:
         if not _has_terminal():
-            raise LoginException(
-                "Logging in needs a window. Log in without --headless first, "
-                "then copy the cookies.jar file to this application."
-            )
+            return await self._wait_for_the_user()
         status_logger.info(_("login", "terminal").format(url=page_url))
         with _hidden_input(sys.stdin.fileno()):
             while (access_token := find_access_token(await self._read_line())) is None:
                 status_logger.info(_("gui", "web", "invalid_login"))
         self._unconfirmed = True
         return access_token
+
+    async def _wait_for_the_user(self) -> str:
+        # NOTE: Ending the application instead would only make a supervisor like Docker start it
+        # again and again, with a notification every time.
+        message = _("login", "missing")
+        status_logger.info(message)
+        notify_soon(self._twitch.settings, Event.FATAL_ERROR, message)
+        never: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        return await self._twitch.coro_unless_closed(never)
 
     async def _read_line(self) -> str:
         # NOTE: A thread that waits for the input can't be stopped, so the event loop has to wait.

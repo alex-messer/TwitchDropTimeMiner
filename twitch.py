@@ -27,7 +27,6 @@ from exceptions import (
     GQLRequestRefused,
     ReloadRequest,
     WatchError,
-    LoginException,
     MinerException,
     RequestInvalid,
     RequestException,
@@ -464,8 +463,7 @@ class Twitch:
                 break
             except Exception as exc:
                 await notify(self.settings, Event.FATAL_ERROR, f"{type(exc).__name__}: {exc}")
-                # only the user can solve problems with the login
-                if isinstance(exc, LoginException) or not self._can_restart():
+                if not self._can_restart():
                     raise
                 logger.exception("The miner has crashed")
                 await self._prepare_restart()

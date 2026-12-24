@@ -80,16 +80,20 @@ jobs:
         run: |
           docker compose build main
 
-      # there's no login, so all it can do is to start, to use its folder, and to end
+      # there's no login, so all it can do is to start, to wait for one, and to end
       - name: Check the container
         run: |
           mkdir -p accounts/main
           sudo chown 1000 accounts/main
           docker compose up --detach main
           sleep 15
+          state() { docker inspect --format "$1" "$(docker compose ps --all --quiet main)"; }
+          test "$(state '{{.State.Status}} {{.RestartCount}}')" = "running 0"
           docker compose stop main
+          test "$(state '{{.State.ExitCode}}')" = 0
           docker compose logs main | tee log.txt
-          grep "Running in headless mode" log.txt
+          test "$(grep --count "Running in headless mode" log.txt)" = 1
+          grep "The login is missing" log.txt
           grep "Headless run shut down" log.txt
           test -f accounts/main/settings.json
 

@@ -3,8 +3,14 @@ services:
   main:
     build: .
     image: twitch-drops-miner
-    # a missing login can't be solved by trying it again and again
-    restart: on-failure:5
+    # also after the computer was restarted
+    restart: unless-stopped
+    # Docker keeps everything otherwise
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       TDM_ACCOUNT: main
       # optional, instead of storing them in settings.json

@@ -28,6 +28,7 @@ class LoginMessages(TypedDict):
     unexpected_content: str
     terminal: str
     saved: str
+    missing: str
 
 
 class ErrorMessages(TypedDict):
@@ -313,6 +314,11 @@ default_translation: Translation = {
         ),
         "saved": (
             "Login saved. You can keep this running, or press Ctrl+C and start it another way."
+        ),
+        "missing": (
+            "The login is missing or has expired, so nothing is mined. Close the application, and "
+            "log in with the window or in a terminal on Linux. A login from elsewhere can be "
+            "copied with the cookies.jar file."
         ),
     },
     "error": {

@@ -20,7 +20,8 @@ import headless
 import twitch as twitch_module
 from headless import status_logger, HeadlessGUIManager, attach_headless_stdout
 from constants import OUTPUT_FORMATTER
-from exceptions import ExitRequest, LoginException
+from exceptions import ExitRequest
+from notifications import Event
 from twitch import Twitch
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,13 +94,6 @@ def test_login_form_logs_the_status(caplog):
     ]
 
 
-def test_login_without_a_terminal_tells_what_to_do(monkeypatch):
-    monkeypatch.setattr(sys, "stdin", None)
-    form = headless._HeadlessLoginForm(MagicMock())
-    with pytest.raises(LoginException, match="cookies.jar"):
-        asyncio.run(form.ask_access_token("https://example.test/login"))
-
-
 # --- login in a terminal ------------------------------------------------------------
 
 LOGIN_PAGE = "https://example.test/login"
@@ -143,7 +137,9 @@ def terminal(monkeypatch):
 
 def run_with_client(scenario):
     async def main():
-        settings = MagicMock(name="settings", proxy=None, connection_quality=1)
+        settings = MagicMock(
+            name="settings", proxy=None, connection_quality=1, dump=False, auto_restart=False
+        )
         client = Twitch(settings, HeadlessGUIManager)
         return await asyncio.wait_for(scenario(client), 5)
     return asyncio.run(main())
@@ -170,6 +166,32 @@ def test_terminal_login_asks_until_the_address_is_right(terminal, caplog, lines)
     assert caplog.text.count("This isn't the address") == len(lines) - 1
     assert "secret123" not in caplog.text
     assert b"secret123" not in terminal.output()
+
+
+def test_login_without_a_terminal_waits_and_notifies_once(caplog, monkeypatch):
+    monkeypatch.setattr(sys, "stdin", io.StringIO())
+    sent = []
+    monkeypatch.setattr(headless, "notify_soon", lambda *args: sent.append(args))
+
+    async def scenario(client):
+        running = asyncio.create_task(client.run())
+        client._auth_state.device_id = "device"
+        await asyncio.sleep(0.1)
+        assert not running.done()
+        client.request_close()
+        await running
+        await client.shutdown()
+        return client.settings
+
+    monkeypatch.setattr(twitch_module, "COOKIES_PATH", MagicMock(exists=lambda: False))
+    monkeypatch.setattr(twitch_module.aiohttp.CookieJar, "save", lambda *args: None)
+    with caplog.at_level(logging.INFO, logger=status_logger.name):
+        settings = run_with_client(scenario)
+    [(used_settings, event, message)] = sent
+    assert used_settings is settings
+    assert event is Event.FATAL_ERROR
+    assert "cookies.jar" in message
+    assert messages(caplog).count(message) == 1
 
 
 @needs_terminal
