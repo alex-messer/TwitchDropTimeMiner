@@ -186,20 +186,16 @@ jobs:
           python3 -m pip install psutil
           python3 tools/probe.py -- "dist/Twitch Drops Miner.exe"
 
-      - name: Create release folder
+      - name: Name the release file
         run: |
-          $FolderName = 'Twitch Drops Miner'
-          New-Item $FolderName -ItemType Directory
-          Copy-Item dist\*.exe $FolderName
-          Copy-Item manual.txt $FolderName
-          Compress-Archive -Path $FolderName -DestinationPath Twitch.Drops.Miner.Windows.zip
+          Move-Item 'dist/Twitch Drops Miner.exe' Twitch.Drops.Miner.exe
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error
           name: Twitch.Drops.Miner.Windows
-          path: Twitch.Drops.Miner.Windows.zip
+          path: Twitch.Drops.Miner.exe
 
   linux-pyinstaller:
     name: Linux (PyInstaller) (${{matrix.arch}})
@@ -273,19 +269,16 @@ jobs:
         run: |
           cat build/build/warn-build.txt || true
 
-      - name: Create release folder
+      - name: Name the release file
         run: |
-          folder='Twitch Drops Miner'
-          mkdir "${folder}"
-          cp manual.txt dist/* "${folder}"
-          7z a 'Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}.zip' "${folder}"
+          mv 'dist/Twitch Drops Miner' 'Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}'
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error
           name: Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}
-          path: Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}.zip
+          path: Twitch.Drops.Miner.Linux.PyInstaller-${{matrix.arch}}
 
   linux-appimage:
     name: Linux (AppImage) (${{matrix.arch}})
@@ -354,19 +347,12 @@ jobs:
           python3 -m pip install psutil aiohttp Pillow
           xvfb-run --auto-servernum python3 tools/probe.py -- ./*.AppImage
 
-      - name: Create release folder
-        run: |
-          folder='Twitch Drops Miner'
-          mkdir "${folder}"
-          cp *.AppImage manual.txt "${folder}"
-          7z a 'Twitch.Drops.Miner.Linux.AppImage-${{matrix.arch}}.zip' "${folder}"
-
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           if-no-files-found: error
           name: Twitch.Drops.Miner.Linux.AppImage-${{matrix.arch}}
-          path: Twitch.Drops.Miner.Linux.AppImage-${{matrix.arch}}.zip
+          path: Twitch.Drops.Miner.Linux-${{matrix.arch}}.AppImage
 
   update_releases_page:
     name: Upload builds to Releases

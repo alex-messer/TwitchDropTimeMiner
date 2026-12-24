@@ -41,7 +41,7 @@ Claiming points and extending streaks are both enabled by default. You can turn 
 
 ## Getting started
 
-1. Download the package for your system from the [development build](https://github.com/alex-messer/TwitchDropTimeMiner/releases/tag/dev-build), and unzip it into its own folder. It's built automatically from the latest state of `master`, and can be unstable.
+1. Download the file for your system from the [development build](https://github.com/alex-messer/TwitchDropTimeMiner/releases/tag/dev-build), and put it into its own folder. It's built automatically from the latest state of `master`, and can be unstable.
 2. Start the application and open the login page from there. Log in to Twitch in your browser, copy the whole address of the page you end up on, and paste it into the application.
 3. Link your game accounts on the [campaigns page](https://www.twitch.tv/drops/campaigns) of Twitch.
 4. Add your games to the priority list in the settings, and press `Reload`.
@@ -100,7 +100,8 @@ The application stores its files in its own folder, or in the one that the envir
 
 ### Linux
 
-- There's an AppImage and a PyInstaller package, each for `x86_64` and `aarch64`. If you're unsure, use the AppImage.
+- There's an AppImage and a PyInstaller file, each for `x86_64` and `aarch64`. If you're unsure, use the AppImage.
+- Make the downloaded file executable before the first start, for example with `chmod +x Twitch.Drops.Miner.Linux-x86_64.AppImage`.
 - Both need `glibc` 2.35 or newer. The window also needs a running desktop.
 
 ## Running from source
