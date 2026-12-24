@@ -17,6 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from collections.abc import Iterable
 
 ROOT = Path(__file__).resolve().parent.parent
 if __name__ == "__main__":
@@ -150,6 +151,7 @@ class DemoTwitch:
             display_name=f"Streamer{index}",
             acl_based=index % 3 == 0,
         )
+        channel.logo_url = f"https://demo.invalid/logo/{index}.png"
         if online:
             channel._stream = SimpleNamespace(  # type: ignore[assignment]
                 viewers=max(12000 - index * 37, 3),
@@ -168,6 +170,9 @@ class DemoTwitch:
 
     async def get_followed_live_channels(self) -> list[Channel]:
         return [channel for channel in self.channels.values() if channel.online][:12]
+
+    async def get_logo_urls(self, channel_ids: Iterable[int]) -> dict[int, str]:
+        return {channel_id: self.channels[channel_id].logo_url for channel_id in channel_ids}
 
     async def get_points_context(self, login: str) -> tuple[int, None]:
         return random.Random(login).randrange(100, 90000), None

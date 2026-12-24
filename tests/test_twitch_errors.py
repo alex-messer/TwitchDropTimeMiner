@@ -386,3 +386,95 @@ def test_points_are_unknown_after_an_error(run, monkeypatch, context):
         task.cancel()
 
     run(scenario)
+
+
+def test_channels_know_their_logo(run):
+    def user(channel_id, stream):
+        return {"data": {"user": {
+            "id": str(channel_id), "displayName": "Someone",
+            "profileImageURL": f"https://logo.test/{channel_id}",
+            "broadcastSettings": {"game": None, "title": ""}, "stream": stream,
+        }}}
+
+    async def scenario(client):
+        stream = {"id": "1", "viewersCount": 1}
+        online, offline = (Channel(client, id=i, login=f"channel{i}") for i in (1, 2))
+        client.gql_request = AsyncMock(return_value=[user(1, stream), user(2, None)])
+        await client.bulk_check_online([online, offline])
+        assert online.online and not offline.online
+        assert online.logo_url == "https://logo.test/1"
+        assert offline.logo_url == "https://logo.test/2"
+
+        channel = Channel(client, id=3, login="channel3")
+        client.gql_request = AsyncMock(return_value=user(3, stream))
+        await channel.get_stream()
+        assert channel.logo_url == "https://logo.test/3"
+
+        client.gql_request = AsyncMock(return_value={"data": {"game": {"streams": {"edges": [
+            {"node": {**stream, "game": None, "title": "", "broadcaster": {
+                "id": "4", "login": "channel4", "displayName": "Channel4",
+                "profileImageURL": "https://logo.test/4",
+            }}},
+        ]}}}})
+        channel, = await client.get_live_streams(MagicMock(slug="game"))
+        assert channel.logo_url == "https://logo.test/4"
+
+    run(scenario)
+
+
+def test_logos_of_many_channels(run):
+    async def scenario(client):
+        requests = []
+
+        @asynccontextmanager
+        async def request(method, url, *, params, headers):
+            ids = [value for _name, value in params]
+            requests.append(len(ids))
+            users = [{"id": i, "profile_image_url": f"https://logo.test/{i}"} for i in ids]
+            yield SimpleNamespace(status=200, json=AsyncMock(return_value={"data": users}))
+
+        client.request = request
+        assert await client.get_logo_urls([]) == {}
+        logos = await client.get_logo_urls(range(150))
+        assert requests == [100, 50]
+        assert len(logos) == 150
+        assert logos[7] == "https://logo.test/7"
+
+    run(scenario)
+
+
+def test_followed_channels_of_all_pages(run):
+    async def scenario(client):
+        def page(channel_id, cursor):
+            return {
+                "data": [{
+                    "id": "9", "user_id": str(channel_id), "user_login": f"channel{channel_id}",
+                    "user_name": f"Channel{channel_id}", "game_id": "5", "game_name": "Game",
+                    "viewer_count": 3, "title": "Title",
+                }],
+                "pagination": {"cursor": cursor} if cursor else {},
+            }
+
+        pages = {None: page(1, "next"), "next": page(2, "")}
+
+        @asynccontextmanager
+        async def request(method, url, *, params, headers):
+            body = pages[params.get("after")]
+            yield SimpleNamespace(status=200, json=AsyncMock(return_value=body))
+
+        client.request = request
+        channels = await client.get_followed_live_channels()
+        assert [(c.id, c.name, str(c.game), c.viewers) for c in channels] == [
+            (1, "Channel1", "Game", 3), (2, "Channel2", "Game", 3)
+        ]
+
+        @asynccontextmanager
+        async def refused(*args, **kwargs):
+            body = {"message": "Missing scope: user:read:follows"}
+            yield SimpleNamespace(status=401, json=AsyncMock(return_value=body))
+
+        client.request = refused
+        with pytest.raises(Exception, match="log out and log in again"):
+            await client.get_followed_live_channels()
+
+    run(scenario)

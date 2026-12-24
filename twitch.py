@@ -947,28 +947,42 @@ class Twitch:
             self.print(status_text)
             self.gui.status.update(status_text)
 
+    async def _helix_request(
+        self, path: str, params: dict[str, str] | list[tuple[str, str]]
+    ) -> JsonType:
+        auth_state = await self.get_auth()
+        async with self.request(
+            "GET",
+            f"https://api.twitch.tv/helix/{path}",
+            params=params,
+            headers={
+                "Authorization": f"Bearer {auth_state.access_token}",
+                "Client-Id": self._client_type.CLIENT_ID,
+            },
+        ) as response:
+            data: JsonType = await response.json()
+        if response.status != 200:
+            error_msg = data.get("message", f"HTTP {response.status}")
+            if "Missing scope" in error_msg:
+                raise Exception(f"{error_msg} — Please log out and log in again to fix this.")
+            raise Exception(f"Twitch API {response.status}: {error_msg}")
+        return data
+
+    async def get_logo_urls(self, channel_ids: abc.Iterable[int]) -> dict[int, str]:
+        logos: dict[int, str] = {}
+        # 100 is the most that Twitch accepts at once
+        for ids in chunk(channel_ids, 100):
+            data = await self._helix_request("users", [("id", str(i)) for i in ids])
+            for user in data["data"]:
+                logos[int(user["id"])] = user["profile_image_url"]
+        return logos
+
     async def get_followed_live_channels(self) -> list[Channel]:
         auth_state = await self.get_auth()
         channels: list[Channel] = []
         params: dict[str, str] = {"user_id": str(auth_state.user_id), "first": "100"}
         while True:
-            async with self.request(
-                "GET",
-                "https://api.twitch.tv/helix/streams/followed",
-                params=params,
-                headers={
-                    "Authorization": f"Bearer {auth_state.access_token}",
-                    "Client-Id": self._client_type.CLIENT_ID,
-                },
-            ) as response:
-                data = await response.json()
-            if response.status != 200:
-                error_msg = data.get("message", f"HTTP {response.status}")
-                if "Missing scope" in error_msg:
-                    raise Exception(
-                        f"{error_msg} — Please log out and log in again to fix this."
-                    )
-                raise Exception(f"Twitch API {response.status}: {error_msg}")
+            data = await self._helix_request("streams/followed", params)
             for stream_data in data.get("data", []):
                 channel = Channel(
                     self,
@@ -1789,6 +1803,8 @@ class Twitch:
             if channel_id not in acl_streams_map:
                 continue
             channel_data = acl_streams_map[channel_id]
+            # offline channels are shown as well
+            channel.update_logo(channel_data)
             if channel_data["stream"] is None:
                 continue
             available_drops: list[JsonType] = acl_available_drops_map.get(channel_id, [])

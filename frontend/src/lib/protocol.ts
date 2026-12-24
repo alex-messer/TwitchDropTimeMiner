@@ -33,6 +33,8 @@ export interface Campaign {
 export interface Channel {
   id: string;
   name: string;
+  /** The id of the image, empty if it's unknown. */
+  logo: string;
   status: 'online' | 'pending' | 'offline';
   game: string;
   viewers: number | null;
@@ -43,6 +45,8 @@ export interface Channel {
 export interface Follower {
   id: string;
   name: string;
+  /** The id of the image, empty if it's unknown. */
+  logo: string;
   url: string;
   game: string;
   viewers: number | null;

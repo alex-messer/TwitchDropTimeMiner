@@ -161,7 +161,7 @@ class Stream:
 class Channel:
     __slots__ = (
         "_twitch", "_gui_channels", "id", "_login", "_display_name", "_spade_url",
-        "_stream", "_pending_stream_up", "acl_based"
+        "_stream", "_pending_stream_up", "acl_based", "logo_url"
     )
 
     def __init__(
@@ -186,6 +186,8 @@ class Channel:
         # • if we're watching a non-based channel, a based channel going up triggers a switch
         # • not cleaned up unless they're streaming a game we haven't selected
         self.acl_based: bool = acl_based
+        # None until Twitch told us
+        self.logo_url: str | None = None
 
     @classmethod
     def from_acl(cls, twitch: Twitch, data: JsonType) -> Channel:
@@ -205,6 +207,7 @@ class Channel:
         self = cls(
             twitch, id=channel["id"], login=channel["login"], display_name=channel["displayName"]
         )
+        self.update_logo(channel)
         self._stream = Stream.from_directory(self, data, drops_enabled=drops_enabled)
         return self
 
@@ -335,6 +338,9 @@ class Channel:
             for campaign_data in available_drops
         )
 
+    def update_logo(self, user_data: JsonType) -> None:
+        self.logo_url = user_data.get("profileImageURL") or self.logo_url
+
     def external_update(self, channel_data: JsonType, available_drops: list[JsonType]):
         """
         Update stream information based on data provided externally.
@@ -360,6 +366,7 @@ class Channel:
         # fill in display name
         if self._display_name is None:
             self._display_name = channel_data["displayName"]
+        self.update_logo(channel_data)
         if not channel_data["stream"]:
             return None
         stream = Stream.from_get_stream(self, channel_data)

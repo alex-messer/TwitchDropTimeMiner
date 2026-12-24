@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime
 from dataclasses import dataclass
 from typing import Protocol, TYPE_CHECKING
@@ -10,6 +11,9 @@ from translate import _
 if TYPE_CHECKING:
     from twitch import Twitch
     from channel import Channel
+
+
+logger = logging.getLogger("TwitchDrops")
 
 
 @dataclass
@@ -22,6 +26,8 @@ class FollowedChannel:
     game: str
     viewers: int | None
     title: str
+    # None until the logo is loaded
+    logo_url: str | None = None
     # None until the points are loaded
     points: int | None = None
     # points gained or lost by the last change, None if nothing changed yet
@@ -54,6 +60,7 @@ class FollowerTracker:
         self._refresh_task: asyncio.Task[None] | None = None
         self._auto_refresh_task: asyncio.Task[None] | None = None
         self._baseline_points: dict[str, int] = {}
+        self._logo_urls: dict[int, str] = {}
         self.channels: dict[str, FollowedChannel] = {}
 
     def start(self) -> None:
@@ -89,7 +96,7 @@ class FollowerTracker:
         except Exception as exc:
             self._view.set_status(str(exc) or "Error")
             return
-        # show the channels right away, their points are filled in as they arrive
+        # show the channels right away, their logos and points are filled in as they arrive
         self._update_channels(channels)
         if not channels:
             self._view.set_status(_("gui", "followers", "no_live"))
@@ -105,6 +112,7 @@ class FollowerTracker:
                 self._update_points(channel, points)
 
         tasks = [asyncio.create_task(load_points(channel)) for channel in channels]
+        tasks.append(asyncio.create_task(self._load_logos()))
         try:
             done, pending = await asyncio.wait(tasks, timeout=max(deadline - loop.time(), 0))
         finally:
@@ -118,6 +126,21 @@ class FollowerTracker:
         else:
             now = datetime.now().strftime("%H:%M:%S")
             self._view.set_status(_("gui", "followers", "last_updated").format(time=now))
+
+    async def _load_logos(self) -> None:
+        missing = [channel.id for channel in self.channels.values() if channel.logo_url is None]
+        if not missing:
+            return
+        try:
+            self._logo_urls.update(await self._twitch.get_logo_urls(missing))
+        except Exception as exc:
+            # they're only decoration, and the next refresh tries it again
+            logger.info(f"Logos can't be loaded: {exc!r}")
+            return
+        for channel in self.channels.values():
+            if channel.logo_url is None:
+                channel.logo_url = self._logo_urls.get(channel.id)
+                self._view.show_channel(channel)
 
     async def _get_points(self, channel: Channel) -> int | None:
         if self._twitch.settings.autoclaim_points:
@@ -141,6 +164,7 @@ class FollowerTracker:
                 game=str(channel.game or ""),
                 viewers=channel.viewers,
                 title=channel._stream.title if channel._stream is not None else "",
+                logo_url=self._logo_urls.get(channel.id),
             )
             if (previous := self.channels.get(login)) is not None:
                 for name in ("points", "change", "earned", "claimed", "streak", "changed"):

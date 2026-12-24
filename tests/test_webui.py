@@ -117,6 +117,28 @@ def test_unknown_image(run):
     run(scenario)
 
 
+def test_channel_logos(run):
+    async def scenario(twitch, ui):
+        await fill(twitch, "mining", 1, 3)
+        await ui._followers.refresh()
+        state = ui.store.full()
+        for section in ("channels", "followers"):
+            assert len(state[section]) > 0
+            for item in state[section]:
+                assert await ui._get_image(item["logo"]) is not None
+        # reloading the campaigns doesn't affect the followed channels
+        ui.inv.clear()
+        ui.channels.clear()
+        assert await ui._get_image(state["followers"][0]["logo"]) is not None
+
+        channel = twitch.make_channel(50)
+        channel.logo_url = None
+        channel.display(add=True)
+        assert ui.store.full()["channels"][0]["logo"] == ""
+
+    run(scenario)
+
+
 def test_switching_the_channel(run):
     async def scenario(twitch, ui):
         await fill(twitch, "mining", 1, 3)

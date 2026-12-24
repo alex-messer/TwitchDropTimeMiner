@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -43,6 +43,7 @@ class FakeView:
 def twitch():
     twitch = MagicMock(name="twitch", points_stats={})
     twitch.settings.autoclaim_points = False
+    twitch.get_logo_urls = AsyncMock(return_value={})
     return twitch
 
 
@@ -208,3 +209,33 @@ def test_points_are_only_earned_after_they_are_known(twitch, view, tracker):
     asyncio.run(tracker.refresh())
     assert view.rows["alice"].points == 5000
     assert view.rows["alice"].earned == 0
+
+
+def test_logos_are_only_requested_once(twitch, view, tracker):
+    async def get_points(login):
+        return 100
+
+    setup_twitch(twitch, ["alice", "bob"], get_points)
+    twitch.get_logo_urls.return_value = {1: "https://logo.test/alice", 2: "https://logo.test/bob"}
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].logo_url == "https://logo.test/alice"
+    assert view.rows["bob"].logo_url == "https://logo.test/bob"
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].logo_url == "https://logo.test/alice"
+    assert twitch.get_logo_urls.await_count == 1
+
+
+def test_missing_logos_do_not_matter_and_are_tried_again(twitch, view, tracker):
+    async def get_points(login):
+        return 100
+
+    setup_twitch(twitch, ["alice"], get_points)
+    twitch.get_logo_urls.side_effect = Exception("Twitch API 500: nope")
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].logo_url is None
+    assert view.rows["alice"].points == 100
+    assert view.status.startswith("Updated: ")
+    twitch.get_logo_urls.side_effect = None
+    twitch.get_logo_urls.return_value = {1: "https://logo.test/alice"}
+    asyncio.run(tracker.refresh())
+    assert view.rows["alice"].logo_url == "https://logo.test/alice"

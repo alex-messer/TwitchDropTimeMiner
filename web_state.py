@@ -55,6 +55,10 @@ def image_id(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()[:32]
 
 
+def _logo_id(url: str | None) -> str:
+    return image_id(url) if url is not None else ""
+
+
 def channel_item(channel: Channel) -> Item:
     if channel.online:
         status = "online"
@@ -65,6 +69,7 @@ def channel_item(channel: Channel) -> Item:
     return {
         "id": channel.iid,
         "name": channel.name,
+        "logo": _logo_id(channel.logo_url),
         "status": status,
         "game": str(channel.game or ""),
         "viewers": channel.viewers,
@@ -134,6 +139,7 @@ def follower_item(channel: FollowedChannel) -> Item:
     return {
         "id": channel.login,
         "name": channel.name,
+        "logo": _logo_id(channel.logo_url),
         "url": channel.url,
         "game": channel.game,
         "viewers": channel.viewers,

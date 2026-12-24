@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 import asyncio
 import logging
+from collections import ChainMap
 from inspect import signature
 from typing import Any, TYPE_CHECKING
 
@@ -38,6 +39,7 @@ from web_state import (
     channel_item,
     current_drop_item,
     follower_item,
+    image_id,
     load_snapshot,
     settings_item,
     unmask_notifications,
@@ -174,10 +176,16 @@ class _Progress:
         self._ui.update_drop(silent=True)
 
 
+def _add_logo(images: dict[str, str], channel: Channel | FollowedChannel) -> None:
+    if channel.logo_url is not None:
+        images[image_id(channel.logo_url)] = channel.logo_url
+
+
 class _Channels:
     def __init__(self, store: Store) -> None:
         self._store = store
         self._known: set[str] = set()
+        self.images: dict[str, str] = {}
         self.clear()
         self.clear_watching()
 
@@ -185,6 +193,7 @@ class _Channels:
         if add:
             self._known.add(channel.iid)
         if channel.iid in self._known:
+            _add_logo(self.images, channel)
             self._store.put("channels", channel_item(channel))
 
     def remove(self, channel: Channel) -> None:
@@ -193,6 +202,7 @@ class _Channels:
 
     def clear(self) -> None:
         self._known.clear()
+        self.images.clear()
         self._store.clear("channels")
         self._store.set("selected", None)
 
@@ -249,12 +259,14 @@ class _Followers:
 
     def __init__(self, store: Store) -> None:
         self._store = store
+        self.images: dict[str, str] = {}
         self.set_status("")
 
     def set_status(self, text: str) -> None:
         self._store.set("followers_status", text)
 
     def show_channel(self, channel: FollowedChannel) -> None:
+        _add_logo(self.images, channel)
         self._store.put("followers", follower_item(channel))
 
     def remove_channel(self, login: str) -> None:
@@ -304,7 +316,9 @@ class WebUI:
         self.channels = _Channels(self.store)
         self.inv = _Inventory(self.store)
         self.tray = _Tray(self)
-        self._followers = FollowerTracker(twitch, _Followers(self.store))
+        followers = _Followers(self.store)
+        self._followers = FollowerTracker(twitch, followers)
+        self._images = ChainMap(self.inv.images, self.channels.images, followers.images)
         self.store.set("title", WINDOW_TITLE)
         self.store.set("texts", _.translation)
         self.store.set("languages", list(_.languages))
@@ -341,7 +355,7 @@ class WebUI:
         self._create_task(self._server.broadcast(self.store.take_updates()))
 
     async def _get_image(self, image_id: str) -> Path | None:
-        url = self.inv.images.get(image_id)
+        url = self._images.get(image_id)
         if url is None:
             return None
         return await self._cache.get_path(URLType(url))
