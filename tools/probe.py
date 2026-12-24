@@ -70,9 +70,10 @@ def memory_mb(processes: list[psutil.Process]) -> int:
     total = 0
     for process in processes:
         try:
-            # RSS counts memory shared between the processes several times, where PSS is available
+            # NOTE: RSS would count the memory shared between the processes several times.
+            # Only Linux has PSS, which splits it up, while USS leaves it out.
             info = process.memory_full_info()
-            total += getattr(info, "pss", info.rss)
+            total += getattr(info, "pss", info.uss)
         except psutil.Error:
             pass
     return round(total / 1024 / 1024)
