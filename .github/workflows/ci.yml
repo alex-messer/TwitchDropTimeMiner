@@ -201,71 +201,6 @@ jobs:
           name: Twitch.Drops.Miner.Windows
           path: Twitch.Drops.Miner.Windows.zip
 
-  macos:
-    name: macOS
-    runs-on: macos-latest
-    needs:
-      - validate
-      - test
-      - frontend
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download the web interface
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend
-          path: frontend/build
-
-      - name: Set up variables
-        id: vars
-        run: |
-          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-
-      - name: Append git revision to project version
-        run: |
-          sed -i '' -E "s/^(__version__\s*=\s*\"[^\"]+)/\1.${{steps.vars.outputs.sha_short}}/" version.py
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{env.PYTHON_VERSION}}
-
-      - name: Install project dependencies
-        run: |
-          python3 -m pip install wheel
-          python3 -m pip install -r requirements.txt
-
-      - name: Install PyInstaller
-        run: |
-          python3 -m pip install pyinstaller
-
-      - name: Create portable executable
-        run: |
-          pyinstaller build.spec --noconfirm
-
-      - name: Check the application window
-        run: |
-          python3 -m pip install psutil
-          python3 tools/probe.py -- "dist/Twitch Drops Miner.app/Contents/MacOS/Twitch Drops Miner"
-
-      - name: Create release folder and Zip
-        run: |
-          FOLDER="Twitch Drops Miner"
-          mkdir -p "$FOLDER"
-          cp -r "dist/Twitch Drops Miner.app" "$FOLDER/"
-          cp manual.txt "$FOLDER/"
-          zip -r Twitch.Drops.Miner.MacOS.zip "$FOLDER"
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          if-no-files-found: error
-          name: Twitch.Drops.Miner.MacOS
-          path: Twitch.Drops.Miner.MacOS.zip
-
   linux-pyinstaller:
     name: Linux (PyInstaller) (${{matrix.arch}})
     strategy:
@@ -437,7 +372,6 @@ jobs:
     name: Upload builds to Releases
     # builds of any other branch are only available as artifacts of their run
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    # macOS isn't a part of this, since its runners are often unavailable. See the job below.
     needs:
       - windows
       - linux-pyinstaller
@@ -487,32 +421,3 @@ jobs:
           prerelease: true
           removeArtifacts: true
           tag: dev-build
-
-  update_releases_page_macos:
-    name: Upload the macOS build to Releases
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-    needs:
-      - macos
-      - update_releases_page
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download the macOS package
-        uses: actions/download-artifact@v4
-        with:
-          pattern: Twitch.*MacOS*
-          path: artifacts
-
-      - name: Add it to the release
-        run: |
-          # a newer build may have replaced the release in the meantime
-          RELEASED="$(gh api "repos/$GITHUB_REPOSITORY/commits/dev-build" --jq .sha)"
-          if [ "$RELEASED" != "$GITHUB_SHA" ]; then
-            echo "The release belongs to $RELEASED; skipping upload"
-            exit 0
-          fi
-          gh release upload dev-build artifacts/*/* --clobber --repo "$GITHUB_REPOSITORY"
-        env:
-          GITHUB_TOKEN: ${{github.token}}

@@ -5,7 +5,7 @@ Each of them can be changed, but the reason should still be valid afterwards.
 | Decision | Reason |
 | --- | --- |
 | The window runs in its own process (`window.py`) | Both the window and asyncio need the main thread, and a crash of the window doesn't stop the mining. |
-| WebView2, WKWebView and WebKitGTK by way of pywebview | No browser has to be bundled on Windows and macOS. |
+| WebView2 and WebKitGTK by way of pywebview | No browser has to be bundled on Windows. |
 | No browser as a replacement for the window | If the window can't be shown, a message names the missing component and the application ends. If the window crashes later, the mining continues and the tray icon opens a new one. |
 | WebKitGTK is bundled on Linux | The one of the system may need newer libraries than the ones bundled already. The package is about 64 MB larger. |
 | The AppImage keeps the dynamic linker of the WebKitGTK helpers | AppRun doesn't handle `posix_spawn`, which is what WebKitGTK starts them with. |

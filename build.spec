@@ -176,13 +176,3 @@ if one_dir:
         upx=upx,
         name=app_name,
     )
-
-# macOS bundle support
-if sys.platform == "darwin":
-    source = coll if one_dir else exe
-    app = BUNDLE(
-        source,
-        name=f'{app_name}.app',
-        icon="icons/pickaxe.ico",
-        bundle_identifier='com.twitchdrops.miner',
-    )

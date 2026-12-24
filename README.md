@@ -103,15 +103,6 @@ The application stores its files in its own folder, or in the one that the envir
 - There's an AppImage and a PyInstaller package, each for `x86_64` and `aarch64`. If you're unsure, use the AppImage.
 - Both need `glibc` 2.35 or newer. The window also needs a running desktop.
 
-### macOS
-
-- The macOS package is added to the development build later than the others, and can be missing.
-- The application isn't signed, so macOS blocks it on the first start. To allow it, run this in the folder of the application:
-  ```
-  xattr -cr "Twitch Drops Miner.app"
-  ```
-- Its files are inside of the application, in `Twitch Drops Miner.app/Contents/MacOS`. Right-click it and choose `Show Package Contents` to get there.
-
 ## Running from source
 
 You need Git, Python 3.10 or newer and Node.js 22 or newer.
