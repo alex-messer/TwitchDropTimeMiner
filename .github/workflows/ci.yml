@@ -422,3 +422,31 @@ jobs:
           done
         env:
           GITHUB_TOKEN: ${{github.token}}
+
+  check_release_files:
+    name: Check the release files
+    needs:
+      - windows
+      - linux-pyinstaller
+      - linux-appimage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download build artifacts from previous jobs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: Twitch*
+          path: artifacts
+
+      - name: Compare the names
+        run: |
+          ls -lR artifacts
+          file artifacts/*/*
+          diff <(for file in artifacts/*/*; do basename "${file}"; done | sort) <(sort <<'EOF'
+          Twitch Drops Miner.exe
+          Twitch Drops Miner x86_64.AppImage
+          Twitch Drops Miner aarch64.AppImage
+          Twitch Drops Miner x86_64
+          Twitch Drops Miner aarch64
+          EOF
+          )
