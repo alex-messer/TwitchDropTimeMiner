@@ -57,25 +57,41 @@ def test_windows_registry_entry_is_created_and_removed(monkeypatch):
     monkeypatch.setattr(Autostart, "NAME", "TwitchDropsMinerTest")
     settings = SimpleNamespace(logging_level=LOGGING_LEVELS[2], autostart_tray=True)
     autostart = Autostart(settings)
-    run_key = winreg.OpenKey(
-        winreg.HKEY_CURRENT_USER,
-        r"Software\Microsoft\Windows\CurrentVersion\Run",
-        access=winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE,
-    )
-    with run_key:
-        try:
-            # there's nothing to remove yet
-            autostart.set_enabled(False)
-            assert not autostart.is_enabled()
-            autostart.set_enabled(True)
-            assert autostart.is_enabled()
-            command, value_type = winreg.QueryValueEx(run_key, Autostart.NAME)
+    try:
+        # there's nothing to remove yet
+        autostart.set_enabled(False)
+        assert not autostart.is_enabled()
+        autostart.set_enabled(True)
+        assert autostart.is_enabled()
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+            access=winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE,
+        ) as key:
+            command, value_type = winreg.QueryValueEx(key, Autostart.NAME)
             assert value_type == winreg.REG_SZ
             assert command.endswith('main.py" -vv --tray')
             # an application in another folder isn't this one
-            winreg.SetValueEx(run_key, Autostart.NAME, 0, winreg.REG_SZ, r'"C:\other\main.py"')
+            winreg.SetValueEx(key, Autostart.NAME, 0, winreg.REG_SZ, r'"C:\other\main.py"')
             assert not autostart.is_enabled()
-        finally:
             autostart.set_enabled(False)
-        with pytest.raises(FileNotFoundError):
-            winreg.QueryValueEx(run_key, Autostart.NAME)
+            with pytest.raises(FileNotFoundError):
+                winreg.QueryValueEx(key, Autostart.NAME)
+    finally:
+        autostart.set_enabled(False)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="uses the Windows registry")
+def test_windows_autostart_works_without_any_other_entries(monkeypatch):
+    import winreg
+
+    # a new user may not have the key yet
+    monkeypatch.setattr(Autostart, "REGISTRY_KEY", r"Software\TwitchDropsMinerTest")
+    settings = SimpleNamespace(logging_level=LOGGING_LEVELS[0], autostart_tray=False)
+    autostart = Autostart(settings)
+    assert not autostart.is_enabled()
+    try:
+        autostart.set_enabled(True)
+        assert autostart.is_enabled()
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, Autostart.REGISTRY_KEY)
