@@ -173,6 +173,12 @@ jobs:
           Move-Item -Path (Join-Path $env:Temp upx-*) -Destination (Join-Path $env:Temp upx)
           Add-Content $env:GITHUB_PATH (Join-Path $env:Temp upx)
 
+      # the other tests run on Linux, but the registry only exists here
+      - name: Test the autostart entry
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest tests/test_autostart.py
+
       - name: Install PyInstaller
         run: |
           python3 -m pip install pyinstaller

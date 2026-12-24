@@ -47,3 +47,35 @@ def test_windows_starts_without_a_console_if_possible(tmp_path, monkeypatch, fil
     settings = SimpleNamespace(logging_level=LOGGING_LEVELS[0], autostart_tray=False)
     command = Autostart(settings)._get_autostart_path()
     assert command.startswith(f'"{tmp_path / expected}" ')
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="uses the Windows registry")
+def test_windows_registry_entry_is_created_and_removed(monkeypatch):
+    import winreg
+
+    # keeps the entry of an installed miner out of this
+    monkeypatch.setattr(Autostart, "NAME", "TwitchDropsMinerTest")
+    settings = SimpleNamespace(logging_level=LOGGING_LEVELS[2], autostart_tray=True)
+    autostart = Autostart(settings)
+    run_key = winreg.OpenKey(
+        winreg.HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\CurrentVersion\Run",
+        access=winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE,
+    )
+    with run_key:
+        try:
+            # there's nothing to remove yet
+            autostart.set_enabled(False)
+            assert not autostart.is_enabled()
+            autostart.set_enabled(True)
+            assert autostart.is_enabled()
+            command, value_type = winreg.QueryValueEx(run_key, Autostart.NAME)
+            assert value_type == winreg.REG_SZ
+            assert command.endswith('main.py" -vv --tray')
+            # an application in another folder isn't this one
+            winreg.SetValueEx(run_key, Autostart.NAME, 0, winreg.REG_SZ, r'"C:\other\main.py"')
+            assert not autostart.is_enabled()
+        finally:
+            autostart.set_enabled(False)
+        with pytest.raises(FileNotFoundError):
+            winreg.QueryValueEx(run_key, Autostart.NAME)
