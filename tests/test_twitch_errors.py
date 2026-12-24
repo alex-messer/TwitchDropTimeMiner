@@ -478,3 +478,56 @@ def test_followed_channels_of_all_pages(run):
             await client.get_followed_live_channels()
 
     run(scenario)
+
+
+def test_streaks_use_the_followed_channels_that_were_just_loaded(run):
+    async def scenario(client):
+        client._helix_request = AsyncMock(return_value={"data": []})
+
+        async def loads(**kwargs):
+            before = client._helix_request.await_count
+            await client.get_followed_live_channels(**kwargs)
+            return client._helix_request.await_count > before
+
+        assert await loads(max_age=60)
+        assert not await loads(max_age=60)
+        # the Followers page always gets the current ones
+        assert await loads()
+        assert await loads(max_age=0)
+        # another account follows other channels
+        client.get_auth.return_value.user_id = 2
+        assert await loads(max_age=60)
+        assert not await loads(max_age=60)
+        # a list that couldn't be loaded isn't kept
+        client._helix_request.side_effect = GQLException("failed")
+        with pytest.raises(GQLException):
+            await client.get_followed_live_channels()
+        client._helix_request.side_effect = None
+        assert not await loads(max_age=60)
+
+    run(scenario)
+
+
+def test_streaks_and_followers_page_load_the_channels_once(run, monkeypatch):
+    monkeypatch.setattr(twitch_module, "STREAK_INTERVAL", twitch_module.timedelta(seconds=0.1))
+
+    async def scenario(client):
+        client._helix_request = AsyncMock(return_value={"data": [{
+            "id": "9", "user_id": "1", "user_login": "someone", "user_name": "Someone",
+        }]})
+        watched = asyncio.Event()
+
+        async def send_watch(channel):
+            watched.set()
+            return True
+
+        monkeypatch.setattr(Channel, "_send_watch_playlist", send_watch)
+        monkeypatch.setattr(Channel, "_send_watch_spade", send_watch)
+        task = asyncio.create_task(client._watchtime_loop())
+        await asyncio.sleep(0.05)
+        await client.get_followed_live_channels()
+        await watched.wait()
+        task.cancel()
+        assert client._helix_request.await_count == 1
+
+    run(scenario)

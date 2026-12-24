@@ -85,6 +85,14 @@ class ChannelPointsStats:
     streak_points: int = 0
 
 
+@dataclass(frozen=True)
+class FollowedChannels:
+    """The followed channels that were live the last time they were loaded."""
+    user_id: int
+    loaded_at: float
+    channels: list[Channel]
+
+
 class _AuthState:
     def __init__(self, twitch: Twitch):
         self._twitch: Twitch = twitch
@@ -264,6 +272,7 @@ class Twitch:
         # When the miner was restarted after a crash
         self._restarts: list[float] = []
         self.points_stats: dict[int, ChannelPointsStats] = {}
+        self._followed_channels: FollowedChannels | None = None
         # Storing and watching channels
         self.channels: OrderedDict[int, Channel] = OrderedDict()
         self._selected_channel_id: int | None = None
@@ -977,10 +986,18 @@ class Twitch:
                 logos[int(user["id"])] = user["profile_image_url"]
         return logos
 
-    async def get_followed_live_channels(self) -> list[Channel]:
+    async def get_followed_live_channels(self, *, max_age: float = 0) -> list[Channel]:
+        """
+        Uses the channels that were loaded less than max_age seconds ago, if there are any.
+        """
         auth_state = await self.get_auth()
+        user_id = auth_state.user_id
+        now = asyncio.get_running_loop().time()
+        last = self._followed_channels
+        if last is not None and last.user_id == user_id and now - last.loaded_at < max_age:
+            return last.channels
         channels: list[Channel] = []
-        params: dict[str, str] = {"user_id": str(auth_state.user_id), "first": "100"}
+        params: dict[str, str] = {"user_id": str(user_id), "first": "100"}
         while True:
             data = await self._helix_request("streams/followed", params)
             for stream_data in data.get("data", []):
@@ -1005,6 +1022,7 @@ class Twitch:
             if not cursor:
                 break
             params["after"] = cursor
+        self._followed_channels = FollowedChannels(user_id, now, channels)
         return channels
 
     async def get_points_context(self, channel_login: str) -> tuple[int | None, str | None]:
@@ -1059,7 +1077,10 @@ class Twitch:
             if not (extend_streaks or autoclaim_points):
                 continue
             try:
-                channels = await self.get_followed_live_channels()
+                # the Followers page loads them every minute too
+                channels = await self.get_followed_live_channels(
+                    max_age=STREAK_INTERVAL.total_seconds()
+                )
             except Exception:
                 continue
             current: dict[int, Channel] = {}
