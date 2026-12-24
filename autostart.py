@@ -6,13 +6,14 @@ import sys
 import shlex
 import plistlib
 from pathlib import Path
+from contextlib import suppress
 from textwrap import dedent
 from typing import TYPE_CHECKING
 
 from constants import SELF_PATH, IS_PACKAGED, LOGGING_LEVELS
 
 if sys.platform == "win32":
-    from registry import RegistryKey, ValueType, ValueNotFound
+    import winreg
 
 if TYPE_CHECKING:
     from settings import Settings
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 
 class Autostart:
     NAME: str = "TwitchDropsMiner"
-    REGISTRY_KEY: str = "HKCU/Software/Microsoft/Windows/CurrentVersion/Run"
+    REGISTRY_KEY: str = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
@@ -69,14 +70,16 @@ class Autostart:
 
     def is_enabled(self) -> bool:
         if sys.platform == "win32":
-            with RegistryKey(self.REGISTRY_KEY, read_only=True) as key:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, self.REGISTRY_KEY, access=winreg.KEY_QUERY_VALUE
+            ) as key:
                 try:
-                    value_type, value = key.get(self.NAME)
-                except ValueNotFound:
+                    value, value_type = winreg.QueryValueEx(key, self.NAME)
+                except FileNotFoundError:
                     return False
                 # TODO: Consider deleting the old value to avoid autostart errors
                 return (
-                    value_type is ValueType.REG_SZ
+                    value_type == winreg.REG_SZ
                     and self._get_self_path() in value
                 )
         elif sys.platform == "linux":
@@ -96,16 +99,16 @@ class Autostart:
 
     def set_enabled(self, enabled: bool) -> None:
         if sys.platform == "win32":
-            if enabled:
-                with RegistryKey(self.REGISTRY_KEY) as key:
-                    key.set(
-                        self.NAME,
-                        ValueType.REG_SZ,
-                        self._get_autostart_path(),
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, self.REGISTRY_KEY, access=winreg.KEY_SET_VALUE
+            ) as key:
+                if enabled:
+                    winreg.SetValueEx(
+                        key, self.NAME, 0, winreg.REG_SZ, self._get_autostart_path()
                     )
-            else:
-                with RegistryKey(self.REGISTRY_KEY) as key:
-                    key.delete(self.NAME, silent=True)
+                else:
+                    with suppress(FileNotFoundError):
+                        winreg.DeleteValue(key, self.NAME)
         elif sys.platform == "linux":
             autostart_file: Path = self._get_linux_autostart_filepath()
             if enabled:
