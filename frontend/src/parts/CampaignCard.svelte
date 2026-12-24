@@ -141,7 +141,7 @@
     font-size: var(--font-size-4);
   }
 
-  @media (max-width: 999px) {
+  @container (max-width: 759px) {
     article {
       grid-template-columns: auto minmax(0, 1fr);
       contain-intrinsic-size: auto 330px;

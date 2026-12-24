@@ -10,12 +10,17 @@
   import { defaultFilters, isVisible } from '../lib/campaigns';
   import { minuteClock } from '../lib/clock.svelte';
   import { connection } from '../lib/connection.svelte';
+  import { columnCount, masonry } from '../lib/masonry';
+  import type { Campaign } from '../lib/protocol';
   import type { Store } from '../lib/store.svelte';
   import CampaignCard from '../parts/CampaignCard.svelte';
   import Icon from '../parts/Icon.svelte';
 
   const { store }: { store: Store } = $props();
   const NAMES = ['not_linked', 'upcoming', 'expired', 'excluded', 'finished'] as const;
+  // of a column and between them, in pixels
+  const MIN_WIDTH = 460;
+  const GAP = 15;
 
   const active: Filters = $derived(filters ?? defaultFilters(store.settings.priority_mode));
   const now = $derived(minuteClock.now);
@@ -24,9 +29,16 @@
       isVisible(campaign, active, store.settings, search, now),
     ),
   );
+  let width = $state(0);
+  const columns = $derived(masonry(visible, columnCount(width, MIN_WIDTH, GAP), estimatedHeight));
+
+  /** In rows of drops. Measuring the cards would move them around while they're loading. */
+  function estimatedHeight({ drops }: Campaign): number {
+    return 3 + drops.length;
+  }
 </script>
 
-<div class="page">
+<div class="page wide">
   <div class="toolbar">
     <h1>{store.text('gui.web.campaigns')}</h1>
     <span class="muted numbers">{visible.length} / {store.items.campaigns.size}</span>
@@ -60,16 +72,39 @@
   {#if store.values.stale}
     <p class="muted" role="status">{store.text('gui.web.stale')}</p>
   {/if}
-  {#each visible as campaign (campaign.id)}
-    <CampaignCard {store} {campaign} {now} />
-  {:else}
+  {#if visible.length === 0}
     <p class="empty">{store.text('gui.web.no_campaigns')}</p>
-  {/each}
+  {/if}
+  <div class="masonry" bind:clientWidth={width}>
+    {#each columns as column, index (index)}
+      <div class="column">
+        {#each column as campaign (campaign.id)}
+          <CampaignCard {store} {campaign} {now} />
+        {/each}
+      </div>
+    {/each}
+  </div>
 </div>
 
 <style>
   .field {
     flex: 1 1 240px;
+  }
+
+  .masonry {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+  }
+
+  .column {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    flex: 1;
+    gap: var(--space-3);
+    min-width: 0;
+    /* the cards adapt to the width of the column */
+    container-type: inline-size;
   }
 
   .filter {

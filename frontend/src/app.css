@@ -140,6 +140,17 @@ select {
   min-width: 0;
 }
 
+/* uses all of a large screen, unlike the pages that are mostly text */
+.page.wide {
+  max-width: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: var(--space-3);
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

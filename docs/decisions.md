@@ -15,6 +15,7 @@ Each of them can be changed, but the reason should still be valid afterwards.
 | The page counts down the seconds | There's no message every second only for a timer. |
 | Svelte, no other libraries for the interface or its state | 86 kB of JavaScript, 30 kB compressed. |
 | `content-visibility` instead of a virtual list | 225 campaigns scroll at 17 ms per frame, while searching in the page and the keyboard keep working. |
+| The campaigns are distributed to the columns by script (`masonry.ts`) | The system webviews don't all support masonry in CSS, and CSS columns would put the first campaigns below each other. The heights are estimated, so that nothing moves while the cards are loading. |
 | The design tokens of Twitch, in a dark and a light theme | It looks like the site it belongs to. Where the values come from is in [design-tokens.md](design-tokens.md). |
 | The setting is called `web_dark_mode` | Older versions stored `dark_mode` as disabled by default, while the interface starts out dark. |
 | The server puts the theme into the page | The window would flash in the wrong colors until the settings have arrived. |
