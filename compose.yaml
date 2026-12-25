@@ -4,6 +4,8 @@ services:
     image: ghcr.io/alex-messer/twitchdroptimeminer:dev
     # only used by "docker compose build", from the source code
     build: .
+    # also shows warnings, for example when Twitch lists a claimed drop again
+    command: -v
     # also after the computer was restarted
     restart: unless-stopped
     # Docker keeps everything otherwise
