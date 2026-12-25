@@ -40,6 +40,7 @@ node_modules
 coverage.json
 .worktrees/
 
-# Accounts, see docs/multiple-accounts.md
+# Accounts, see docs/multiple-accounts.md and docs/docker.md
+/.env
 /accounts.json
 /accounts/
