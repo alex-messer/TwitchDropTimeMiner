@@ -25,8 +25,9 @@ neither the desktop application nor the source code.
    docker compose run --rm main
    ```
 
-   Once it says that the login is saved, press `Ctrl+C`. Don't use `-T`, since the login needs a
-   terminal.
+   Once it says that the login is saved, press `Ctrl+C`. Closing the terminal instead can leave it
+   running, and the next step then fails with "already running". Don't use `-T`, since the login
+   needs a terminal.
 5. Start it, and look at what it does:
 
    ```

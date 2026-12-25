@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 import translate
+from utils import lock_file
 from translate import Translator
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -65,6 +66,20 @@ def test_main_creates_the_folder(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert {"lock.file", "settings.json"} <= {path.name for path in folder.iterdir()}
+
+
+def test_folder_that_is_in_use_is_reported(tmp_path):
+    success, file = lock_file(tmp_path / "lock.file")
+    assert success
+    with file:
+        result = subprocess.run(
+            [sys.executable, "main.py", "--headless"],
+            cwd=ROOT, env={**os.environ, "TDM_DATA_DIR": str(tmp_path)},
+            capture_output=True, text=True, timeout=60,
+        )
+    assert result.returncode == 3
+    assert "already running" in result.stderr
+    assert str(tmp_path) in result.stderr
 
 
 @pytest.mark.parametrize("error", [PermissionError, FileNotFoundError])
