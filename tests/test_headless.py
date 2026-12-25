@@ -275,17 +275,13 @@ def test_inventory_overview_is_noop():
     asyncio.run(inv.add_campaign(MagicMock()))
 
 
-def test_tray_icon_logs_state_and_notifications(caplog):
+def test_tray_icon_logs_the_state_only(caplog):
     tray = headless._HeadlessTrayIcon()
     with caplog.at_level(logging.INFO, logger=status_logger.name):
         tray.change_icon("active")
+        # the miner prints the same message
         tray.notify("Drop claimed", title="Twitch")
-        tray.notify("line one\nline two")
-    assert messages(caplog) == [
-        "State: active",
-        "Twitch: Drop claimed",
-        "line one line two",
-    ]
+    assert messages(caplog) == ["State: active"]
 
 
 # --- HeadlessGUIManager surface -----------------------------------------------------

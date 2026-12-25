@@ -255,6 +255,8 @@ class Twitch:
         self.wanted_games: list[Game] = []
         self.inventory: list[DropsCampaign] = []
         self._drops: dict[str, TimedDrop] = {}
+        # The claims that were reported to the user already
+        self.claimed_ids: set[str] = set()
         self._campaigns: dict[str, DropsCampaign] = {}
         self._mnt_triggers: deque[datetime] = deque()
         # NOTE: GQL is pretty volatile and breaks everything if one runs into their rate limit.
@@ -1700,11 +1702,10 @@ class Twitch:
         # add the campaigns into the GUI
         # NOTE: this doesn't wait for the pictures, so that mining can start without them
         display_start = time()
-        for i, campaign in enumerate(campaigns, start=1):
+        # NOTE: this is too fast for a counter, which would only fill up the log of --headless
+        status_update(_("gui", "status", "adding_campaigns").format(counter=f"({len(campaigns)})"))
+        for campaign in campaigns:
             await self.gui.inv.add_campaign(campaign)
-            status_update(
-                _("gui", "status", "adding_campaigns").format(counter=f"({i}/{len(campaigns)})")
-            )
             if self.close_requested.is_set():
                 raise ExitRequest()
         logger.info(f"Campaigns displayed in {time() - display_start:.2f}s")

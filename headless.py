@@ -179,7 +179,8 @@ class _HeadlessTrayIcon:
         status_logger.info(f"State: {state}")
 
     def notify(self, message: str, title: str | None = None) -> None:
-        status_logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
+        # the miner prints the same message
+        pass
 
 
 class HeadlessGUIManager:
