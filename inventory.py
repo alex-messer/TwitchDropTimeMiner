@@ -161,6 +161,11 @@ class BaseDrop:
         result = await self._claim()
         if result:
             self.is_claimed = result
+            if self.claim_id in self._twitch.claimed_ids:
+                # Twitch sometimes still lists a drop after it was claimed
+                return result
+            if self.claim_id is not None:
+                self._twitch.claimed_ids.add(self.claim_id)
             claim_text = (
                 f"{self.campaign.game.name}\n"
                 f"{self.rewards_text()} "
@@ -196,6 +201,9 @@ class BaseDrop:
             # the claiming operation has potentially failed
             return False
         data = response["data"]
+        if self.claim_id in self._twitch.claimed_ids:
+            status = (data.get("claimDropRewards") or {}).get("status")
+            logger.warning(f"Twitch still listed a claimed drop: {self.id} (status: {status})")
         if "errors" in data and data["errors"]:
             return False
         elif "claimDropRewards" in data:
