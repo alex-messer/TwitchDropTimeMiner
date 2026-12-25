@@ -199,7 +199,8 @@ class _AuthState:
             logger.info("Checking login")
             login_form.update(_("gui", "login", "logging_in"), None)
             for client_mismatch_attempt in range(2):
-                for invalid_token_attempt in range(2):
+                # NOTE: this only repeats after a new login from the user
+                while True:
                     cookie = jar.filter_cookies(client_info.CLIENT_URL)
                     if "auth-token" not in cookie:
                         self.access_token = await self._oauth_login()
@@ -219,11 +220,12 @@ class _AuthState:
                             assert client_info.CLIENT_URL.host is not None
                             jar.clear_domain(client_info.CLIENT_URL.host)
                             continue
-                        elif response.status == 200:
-                            validate_response = await response.json()
-                            break
-                else:
-                    raise RuntimeError("Login verification failure (step #2)")
+                        elif response.status != 200:
+                            raise RuntimeError(
+                                f"Login verification failure (step #2, status {response.status})"
+                            )
+                        validate_response = await response.json()
+                        break
                 # ensure the cookie's client ID matches the currently selected client
                 if validate_response["client_id"] == client_info.CLIENT_ID:
                     break

@@ -255,6 +255,53 @@ def test_terminal_login_is_confirmed_once_it_is_stored(terminal, caplog, monkeyp
     assert stored_before == [True]
 
 
+def rejecting_client(client, *statuses):
+    """Twitch answers the checks of the login with these statuses."""
+    client._auth_state.device_id = "device"
+    client.gui.login = MagicMock()
+    client.gui.login.ask_access_token = AsyncMock(return_value="secret123")
+    client.request = MagicMock()
+    client.request.return_value.__aenter__ = AsyncMock(side_effect=[
+        SimpleNamespace(status=status, json=AsyncMock(return_value={
+            "client_id": client._client_type.CLIENT_ID, "user_id": "1"
+        }))
+        for status in statuses
+    ])
+    return client.gui.login.ask_access_token
+
+
+def test_login_that_twitch_rejects_is_asked_for_again(monkeypatch, tmp_path):
+    monkeypatch.setattr(twitch_module, "COOKIES_PATH", tmp_path / "cookies.jar")
+
+    async def scenario(client):
+        asked = rejecting_client(client, 200)
+        await client._auth_state.validate()
+        await client.shutdown()
+        assert asked.await_count == 1
+        # the stored login has expired, and so have the first two new ones
+        client = Twitch(client.settings, HeadlessGUIManager)
+        asked = rejecting_client(client, 401, 401, 401, 200)
+        await client._auth_state.validate()
+        await client.shutdown()
+        return asked.await_count
+
+    assert run_with_client(scenario) == 3
+    assert "secret123" in (tmp_path / "cookies.jar").read_text()
+
+
+def test_login_check_that_fails_otherwise_does_not_ask_again(monkeypatch, tmp_path):
+    monkeypatch.setattr(twitch_module, "COOKIES_PATH", tmp_path / "cookies.jar")
+
+    async def scenario(client):
+        asked = rejecting_client(client, 403, 403, 403)
+        with pytest.raises(RuntimeError):
+            await client._auth_state.validate()
+        await client.shutdown()
+        return asked.await_count
+
+    assert run_with_client(scenario) == 1
+
+
 def test_channel_list_logs_watching_only(caplog):
     channels = headless._HeadlessChannelList()
     channel = SimpleNamespace(name="yopapsiii")
