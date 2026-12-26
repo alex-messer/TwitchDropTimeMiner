@@ -37,6 +37,7 @@ from utils import (
     timestamp,
     create_nonce,
     limit_time,
+    json_save,
     task_wrapper,
     RateLimiter,
     AwaitableValue,
@@ -47,6 +48,7 @@ from constants import (
     CALL,
     MAX_INT,
     DUMP_PATH,
+    CLAIMED_PATH,
     COOKIES_PATH,
     MAX_CHANNELS,
     MAX_RESTARTS,
@@ -63,6 +65,8 @@ from constants import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from utils import Game
     from ui import LoginView, UIFactory, UserInterface
     from settings import Settings
@@ -246,6 +250,17 @@ class _AuthState:
         self._logged_in.set()
 
 
+def load_claimed_ids(path: Path) -> set[str]:
+    try:
+        return set(json.loads(path.read_text(encoding="utf8"))["ids"])
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        # the worst that can happen is that a claim is reported again
+        logger.warning(f"The list of claimed drops can't be used: {exc!r}")
+        return set()
+
+
 class Twitch:
     def __init__(self, settings: Settings, create_ui: UIFactory):
         self.settings: Settings = settings
@@ -257,8 +272,8 @@ class Twitch:
         self.wanted_games: list[Game] = []
         self.inventory: list[DropsCampaign] = []
         self._drops: dict[str, TimedDrop] = {}
-        # The claims that were reported to the user already
-        self.claimed_ids: set[str] = set()
+        # The claims that were reported to the user already, also by an earlier run
+        self.claimed_ids: set[str] = load_claimed_ids(CLAIMED_PATH)
         self._campaigns: dict[str, DropsCampaign] = {}
         self._mnt_triggers: deque[datetime] = deque()
         # NOTE: GQL is pretty volatile and breaks everything if one runs into their rate limit.
@@ -423,6 +438,18 @@ class Twitch:
         Can be used to print messages within the GUI.
         """
         self.gui.print(message)
+
+    def remember_claim(self, claim_id: str) -> bool:
+        """
+        Returns False if the user knows about this claim already.
+        """
+        if claim_id in self.claimed_ids:
+            return False
+        # Twitch can't list the others again, since they're gone
+        listed = {drop.claim_id for drop in self._drops.values()}
+        self.claimed_ids = {claim_id, *(self.claimed_ids & listed)}
+        json_save(CLAIMED_PATH, {"ids": sorted(self.claimed_ids)})
+        return True
 
     def save(self, *, force: bool = False) -> None:
         """

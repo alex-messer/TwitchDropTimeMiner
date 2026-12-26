@@ -92,6 +92,7 @@ The application stores its files in its own folder, or in the one that the envir
 | `cookies.jar` | Your login, keep it secret |
 | `settings.json` | Your settings, including the webhook address and the mail password. Keep it secret if you use them |
 | `state.json` | The campaigns of the last run, without any login information |
+| `claimed.json` | The claimed drops you were told about, so that none is reported twice |
 | `cache` | Pictures |
 
 ## Notes for each system

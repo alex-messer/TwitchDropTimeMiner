@@ -14,7 +14,7 @@ from utils import lock_file
 from translate import Translator
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("LOG", "DUMP", "LOCK", "CACHE", "COOKIES", "SETTINGS", "SNAPSHOT")
+FILES = ("LOG", "DUMP", "LOCK", "CACHE", "COOKIES", "SETTINGS", "SNAPSHOT", "CLAIMED")
 CODE = f"""
 import sys, json
 sys.argv[0] = "main.py"

@@ -97,6 +97,7 @@ CACHE_DB = Path(CACHE_PATH, "mapping.json")
 COOKIES_PATH = Path(DATA_DIR, "cookies.jar")
 SETTINGS_PATH = Path(DATA_DIR, "settings.json")
 SNAPSHOT_PATH = Path(DATA_DIR, "state.json")
+CLAIMED_PATH = Path(DATA_DIR, "claimed.json")
 # Typing
 JsonType = Dict[str, Any]
 URLType = NewType("URLType", str)

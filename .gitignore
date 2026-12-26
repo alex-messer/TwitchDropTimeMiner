@@ -20,6 +20,7 @@ log.txt
 /lock.file
 settings.json
 /state.json
+/claimed.json
 /frontend/build
 node_modules
 /lang/English.json

@@ -161,11 +161,9 @@ class BaseDrop:
         result = await self._claim()
         if result:
             self.is_claimed = result
-            if self.claim_id in self._twitch.claimed_ids:
-                # Twitch sometimes still lists a drop after it was claimed
+            if self.claim_id is not None and not self._twitch.remember_claim(self.claim_id):
+                # Twitch still lists some drops after they were claimed, even days later
                 return result
-            if self.claim_id is not None:
-                self._twitch.claimed_ids.add(self.claim_id)
             claim_text = (
                 f"{self.campaign.game.name}\n"
                 f"{self.rewards_text()} "
