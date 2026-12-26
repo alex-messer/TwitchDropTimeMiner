@@ -35,7 +35,9 @@ neither the desktop application nor the source code.
    docker compose logs -f
    ```
 
-It starts on its own after the computer was restarted, unless you have stopped it.
+It starts on its own after the computer was restarted, unless you have stopped it. With Docker
+Desktop, that needs the option "Start Docker Desktop when you sign in to your computer" in its
+settings under "General".
 
 ## Settings
 
