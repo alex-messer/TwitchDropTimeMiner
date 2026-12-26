@@ -1,12 +1,21 @@
 """The user interface of --headless: every status update becomes a log line."""
 from __future__ import annotations
 
+import os
+import sys
+import asyncio
 import logging
+from contextlib import contextmanager
 from typing import TextIO, TYPE_CHECKING
 
-from exceptions import LoginException
+from translate import _
+from exceptions import ExitRequest
+from notifications import Event, notify_soon
+from utils import find_access_token
 
 if TYPE_CHECKING:
+    from collections import abc
+
     from yarl import URL
 
     from utils import Game
@@ -58,18 +67,78 @@ class _HeadlessWebsocketStatus:
         pass
 
 
+def _has_terminal() -> bool:
+    # NOTE: there's no way to wait for the console of Windows without blocking the event loop
+    return sys.platform != "win32" and sys.stdin is not None and sys.stdin.isatty()
+
+
+@contextmanager
+def _hidden_input(terminal: int) -> abc.Iterator[None]:
+    """
+    Keeps what the user types off the terminal, and with it out of the logs of Docker.
+    """
+    import termios
+    original = termios.tcgetattr(terminal)
+    hidden = original.copy()
+    hidden[3] &= ~termios.ECHO
+    termios.tcsetattr(terminal, termios.TCSAFLUSH, hidden)
+    try:
+        yield
+    finally:
+        termios.tcsetattr(terminal, termios.TCSAFLUSH, original)
+
+
 class _HeadlessLoginForm:
+    def __init__(self, twitch: Twitch) -> None:
+        self._twitch = twitch
+        # True from a login in the terminal until it's stored
+        self._unconfirmed: bool = False
+
     async def ask_access_token(self, page_url: URL) -> str:
-        raise LoginException(
-            "Logging in needs a window. Log in without --headless first, "
-            "then copy the cookies.jar file to this application."
-        )
+        if not _has_terminal():
+            return await self._wait_for_the_user()
+        status_logger.info(_("login", "terminal").format(url=page_url))
+        with _hidden_input(sys.stdin.fileno()):
+            while (access_token := find_access_token(await self._read_line())) is None:
+                status_logger.info(_("gui", "web", "invalid_login"))
+        self._unconfirmed = True
+        return access_token
+
+    async def _wait_for_the_user(self) -> str:
+        # NOTE: Ending the application instead would only make a supervisor like Docker start it
+        # again and again, with a notification every time.
+        message = _("login", "missing")
+        status_logger.info(message)
+        notify_soon(self._twitch.settings, Event.FATAL_ERROR, message)
+        never: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+        return await self._twitch.coro_unless_closed(never)
+
+    async def _read_line(self) -> str:
+        # NOTE: A thread that waits for the input can't be stopped, so the event loop has to wait.
+        loop = asyncio.get_running_loop()
+        terminal = sys.stdin.fileno()
+        readable = asyncio.Event()
+        loop.add_reader(terminal, readable.set)
+        try:
+            await self._twitch.coro_unless_closed(readable.wait())
+        finally:
+            loop.remove_reader(terminal)
+        # the terminal only hands out complete lines
+        line = os.read(terminal, 4096)
+        if not line:
+            # Ctrl+D
+            self._twitch.request_close()
+            raise ExitRequest()
+        return line.decode(errors="replace")
 
     def update(self, status: str, user_id: int | None) -> None:
         status_logger.info(f"Login: {status}" + (f" (user_id={user_id})" if user_id else ""))
 
     def set_can_logout(self, can_logout: bool) -> None:
-        pass
+        # called for every request, but the first time is right after the login was stored
+        if can_logout and self._unconfirmed:
+            self._unconfirmed = False
+            status_logger.info(_("login", "saved"))
 
 
 class _HeadlessProgress:
@@ -110,14 +179,15 @@ class _HeadlessTrayIcon:
         status_logger.info(f"State: {state}")
 
     def notify(self, message: str, title: str | None = None) -> None:
-        status_logger.info(f"{title + ': ' if title else ''}{message}".replace('\n', ' '))
+        # the miner prints the same message
+        pass
 
 
 class HeadlessGUIManager:
     def __init__(self, twitch: Twitch) -> None:
         self.status = _HeadlessStatus()
         self.websockets = _HeadlessWebsocketStatus()
-        self.login = _HeadlessLoginForm()
+        self.login = _HeadlessLoginForm(twitch)
         self.progress = _HeadlessProgress()
         self.channels = _HeadlessChannelList()
         self.inv = _HeadlessInventoryOverview()

@@ -16,6 +16,7 @@ import twitch as twitch_module
 from channel import Channel, Stream
 from constants import PriorityMode, State
 from exceptions import GQLException, ReloadRequest, WatchError
+from tools.demo import campaign_data
 from twitch import Twitch
 
 
@@ -103,6 +104,26 @@ def test_reload_forgets_campaigns_that_are_gone(run):
         client._mnt_task.cancel()
 
     run(scenario)
+
+
+def test_number_of_campaigns_is_reported_once(run):
+    async def scenario(client):
+        campaigns = [campaign_data(number) for number in range(3)]
+        client.gql_request = AsyncMock(side_effect=[
+            {"data": {"currentUser": {"inventory": {
+                "dropCampaignsInProgress": campaigns, "gameEventDrops": [],
+            }}}},
+            {"data": {"currentUser": {"dropCampaigns": None}}},
+        ])
+        client.gui.inv.add_campaign = AsyncMock()
+        await client.fetch_inventory()
+        client._mnt_task.cancel()
+        assert client.gui.inv.add_campaign.await_count == 3
+        return [call.args[0] for call in client.gui.status.update.call_args_list]
+
+    assert [text for text in run(scenario) if "3" in text] == [
+        "Adding campaigns to inventory... (3)"
+    ]
 
 
 def test_unknown_game_has_no_channels(run, caplog):

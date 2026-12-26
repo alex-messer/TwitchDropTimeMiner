@@ -13,7 +13,10 @@
         "no_campaign": "Keine aktiven Kampagnen verfügbar. Warten auf neue Kampagne..."
     },
     "login": {
-        "unexpected_content": "Unerwarteter Inhaltstyp zurückgegeben, normalerweise aufgrund einer Weiterleitung.\nIst ein Login für den Internetzugang erforderlich?"
+        "unexpected_content": "Unerwarteter Inhaltstyp zurückgegeben, normalerweise aufgrund einer Weiterleitung.\nIst ein Login für den Internetzugang erforderlich?",
+        "terminal": "Öffne diese Seite in einem Browser und melde dich bei Twitch an:\n{url}\nKopiere danach die ganze Adresse der Seite, auf der du landest, füge sie hier ein und drücke Enter. Sie bleibt unsichtbar, weil sie Zugriff auf dein Konto gibt.",
+        "saved": "Anmeldung gespeichert. Du kannst das Programm weiterlaufen lassen, oder Strg+C drücken und es anders starten.",
+        "missing": "Die Anmeldung fehlt oder ist abgelaufen, deshalb werden keine Drops gesammelt. Beende das Programm und melde dich im Fenster oder unter Linux in einem Terminal an. Eine Anmeldung von einem anderen Ort lässt sich mit der Datei cookies.jar übertragen."
     },
     "error": {
         "site_down": "Twitch ist nicht erreichbar. Erneuter Versuch in {seconds} Sekunden...",

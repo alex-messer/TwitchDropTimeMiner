@@ -27,7 +27,6 @@ from exceptions import (
     GQLRequestRefused,
     ReloadRequest,
     WatchError,
-    LoginException,
     MinerException,
     RequestInvalid,
     RequestException,
@@ -38,6 +37,7 @@ from utils import (
     timestamp,
     create_nonce,
     limit_time,
+    json_save,
     task_wrapper,
     RateLimiter,
     AwaitableValue,
@@ -48,6 +48,7 @@ from constants import (
     CALL,
     MAX_INT,
     DUMP_PATH,
+    CLAIMED_PATH,
     COOKIES_PATH,
     MAX_CHANNELS,
     MAX_RESTARTS,
@@ -64,6 +65,8 @@ from constants import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from utils import Game
     from ui import LoginView, UIFactory, UserInterface
     from settings import Settings
@@ -200,7 +203,8 @@ class _AuthState:
             logger.info("Checking login")
             login_form.update(_("gui", "login", "logging_in"), None)
             for client_mismatch_attempt in range(2):
-                for invalid_token_attempt in range(2):
+                # NOTE: this only repeats after a new login from the user
+                while True:
                     cookie = jar.filter_cookies(client_info.CLIENT_URL)
                     if "auth-token" not in cookie:
                         self.access_token = await self._oauth_login()
@@ -220,11 +224,12 @@ class _AuthState:
                             assert client_info.CLIENT_URL.host is not None
                             jar.clear_domain(client_info.CLIENT_URL.host)
                             continue
-                        elif response.status == 200:
-                            validate_response = await response.json()
-                            break
-                else:
-                    raise RuntimeError("Login verification failure (step #2)")
+                        elif response.status != 200:
+                            raise RuntimeError(
+                                f"Login verification failure (step #2, status {response.status})"
+                            )
+                        validate_response = await response.json()
+                        break
                 # ensure the cookie's client ID matches the currently selected client
                 if validate_response["client_id"] == client_info.CLIENT_ID:
                     break
@@ -245,6 +250,17 @@ class _AuthState:
         self._logged_in.set()
 
 
+def load_claimed_ids(path: Path) -> set[str]:
+    try:
+        return set(json.loads(path.read_text(encoding="utf8"))["ids"])
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        # the worst that can happen is that a claim is reported again
+        logger.warning(f"The list of claimed drops can't be used: {exc!r}")
+        return set()
+
+
 class Twitch:
     def __init__(self, settings: Settings, create_ui: UIFactory):
         self.settings: Settings = settings
@@ -256,6 +272,8 @@ class Twitch:
         self.wanted_games: list[Game] = []
         self.inventory: list[DropsCampaign] = []
         self._drops: dict[str, TimedDrop] = {}
+        # The claims that were reported to the user already, also by an earlier run
+        self.claimed_ids: set[str] = load_claimed_ids(CLAIMED_PATH)
         self._campaigns: dict[str, DropsCampaign] = {}
         self._mnt_triggers: deque[datetime] = deque()
         # NOTE: GQL is pretty volatile and breaks everything if one runs into their rate limit.
@@ -421,6 +439,18 @@ class Twitch:
         """
         self.gui.print(message)
 
+    def remember_claim(self, claim_id: str) -> bool:
+        """
+        Returns False if the user knows about this claim already.
+        """
+        if claim_id in self.claimed_ids:
+            return False
+        # Twitch can't list the others again, since they're gone
+        listed = {drop.claim_id for drop in self._drops.values()}
+        self.claimed_ids = {claim_id, *(self.claimed_ids & listed)}
+        json_save(CLAIMED_PATH, {"ids": sorted(self.claimed_ids)})
+        return True
+
     def save(self, *, force: bool = False) -> None:
         """
         Saves the application state.
@@ -464,8 +494,7 @@ class Twitch:
                 break
             except Exception as exc:
                 await notify(self.settings, Event.FATAL_ERROR, f"{type(exc).__name__}: {exc}")
-                # only the user can solve problems with the login
-                if isinstance(exc, LoginException) or not self._can_restart():
+                if not self._can_restart():
                     raise
                 logger.exception("The miner has crashed")
                 await self._prepare_restart()
@@ -510,7 +539,7 @@ class Twitch:
         """
         self.gui.start()
         auth_state = await self.get_auth()
-        await self.websocket.start()
+        await self.coro_unless_closed(self.websocket.start())
         # NOTE: watch task is explicitly restarted on each new run
         if self._watching_task is not None:
             self._watching_task.cancel()
@@ -545,7 +574,7 @@ class Twitch:
             elif self._state is State.INVENTORY_FETCH:
                 self.gui.tray.change_icon("maint")
                 # ensure the websocket is running
-                await self.websocket.start()
+                await self.coro_unless_closed(self.websocket.start())
                 await self.fetch_inventory()
                 self._unwatchable.clear()
                 self.gui.set_games(set(campaign.game for campaign in self.inventory))
@@ -1702,11 +1731,10 @@ class Twitch:
         # add the campaigns into the GUI
         # NOTE: this doesn't wait for the pictures, so that mining can start without them
         display_start = time()
-        for i, campaign in enumerate(campaigns, start=1):
+        # NOTE: this is too fast for a counter, which would only fill up the log of --headless
+        status_update(_("gui", "status", "adding_campaigns").format(counter=f"({len(campaigns)})"))
+        for campaign in campaigns:
             await self.gui.inv.add_campaign(campaign)
-            status_update(
-                _("gui", "status", "adding_campaigns").format(counter=f"({i}/{len(campaigns)})")
-            )
             if self.close_requested.is_set():
                 raise ExitRequest()
         logger.info(f"Campaigns displayed in {time() - display_start:.2f}s")

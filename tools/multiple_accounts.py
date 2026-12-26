@@ -44,7 +44,8 @@ def load_accounts(path: Path) -> dict[str, Path]:
 def start(app: Path, arguments: list[str], name: str, folder: Path) -> subprocess.Popen[bytes]:
     command = [sys.executable, str(app)] if app.suffix == ".py" else [str(app)]
     env = {**os.environ, "TDM_DATA_DIR": str(folder), "TDM_ACCOUNT": name}
-    return subprocess.Popen([*command, *arguments], env=env)
+    # NOTE: all of them would read from the same terminal otherwise, when a login is missing
+    return subprocess.Popen([*command, *arguments], env=env, stdin=subprocess.DEVNULL)
 
 
 def wait(processes: dict[str, subprocess.Popen[bytes]]) -> bool:

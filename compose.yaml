@@ -1,10 +1,19 @@
 # See docs/docker.md for the login, which is needed before the first start
 services:
   main:
+    image: ghcr.io/alex-messer/twitchdroptimeminer:dev
+    # only used by "docker compose build", from the source code
     build: .
-    image: twitch-drops-miner
-    # a missing login can't be solved by trying it again and again
-    restart: on-failure:5
+    # also shows warnings, for example when Twitch lists a claimed drop again
+    command: -v
+    # also after the computer was restarted
+    restart: unless-stopped
+    # Docker keeps everything otherwise
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       TDM_ACCOUNT: main
       # optional, instead of storing them in settings.json

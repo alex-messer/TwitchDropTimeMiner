@@ -9,7 +9,6 @@ import pytest
 
 import twitch as twitch_module
 from constants import MAX_RESTARTS, State
-from exceptions import LoginException
 from notifications import Event
 from twitch import Twitch
 from utils import task_wrapper
@@ -94,12 +93,15 @@ def test_old_restarts_do_not_count(run, monkeypatch):
     run(scenario)
 
 
-def test_problems_only_the_user_can_solve_do_not_restart(run):
+def test_closing_while_the_websocket_can_not_connect(run):
     async def scenario(client):
-        started = sessions(client, LoginException("no cookies.jar"))
-        with pytest.raises(LoginException):
-            await client.run()
-        assert started.await_count == 1
+        client.get_auth = AsyncMock(return_value=MagicMock(user_id=1))
+        client.websocket.start = AsyncMock(side_effect=asyncio.Event().wait)
+        running = asyncio.create_task(client.run())
+        while not client.websocket.start.await_count:
+            await asyncio.sleep(0)
+        client.request_close()
+        await asyncio.wait_for(running, 1)
 
     run(scenario)
 
@@ -180,7 +182,6 @@ def test_crashed_websocket_can_be_stopped(run):
 @pytest.mark.parametrize("error, auto_restart, count", [
     (RuntimeError("boom"), False, 1),
     (RuntimeError("boom"), True, 1 + MAX_RESTARTS),
-    (LoginException("no cookies.jar"), True, 1),
 ])
 def test_every_crash_sends_a_notification(run, monkeypatch, error, auto_restart, count):
     notify = AsyncMock()

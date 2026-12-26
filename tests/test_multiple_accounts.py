@@ -25,6 +25,8 @@ signal.signal(signal.SIGTERM, stop)
 (folder / "started").write_text(json.dumps([os.environ["TDM_ACCOUNT"], sys.argv[1:]]))
 if "--wait" in sys.argv:
     time.sleep(30)
+if "--read" in sys.argv:
+    (folder / "input").write_text(sys.stdin.read())
 sys.exit(folder.name == "broken")
 """
 
@@ -53,6 +55,16 @@ def test_every_account_gets_its_own_folder(command, tmp_path):
     for name in ("main", "alt"):
         started = tmp_path / "accounts" / name / "started"
         assert json.loads(started.read_text()) == [name, ["--headless"]]
+
+
+def test_no_account_gets_the_input_meant_for_another(command, tmp_path):
+    result = subprocess.run(
+        command([account("main"), account("alt")], "--read"),
+        input="an address", capture_output=True, text=True, timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    for name in ("main", "alt"):
+        assert (tmp_path / "accounts" / name / "input").read_text() == ""
 
 
 def test_failed_account_is_reported(command):

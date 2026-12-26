@@ -23,7 +23,12 @@ but no other packages.
    ```
 
    Everything after `--` is passed on, for example `-- --tray` or `-- --headless`.
-3. Log in to a different account in each of the windows. This is only needed once.
+3. Log in to a different account in each of the windows. This is only needed once. With
+   `--headless` there are no windows, so log in to each account on its own before step 2 (on Linux):
+
+   ```
+   TDM_DATA_DIR=accounts/main python main.py --headless
+   ```
 
 - To keep an existing login, copy its `cookies.jar` and `settings.json` into one of the folders.
 - `Ctrl+C` stops all of them. On Windows, close the windows of the packaged application instead,

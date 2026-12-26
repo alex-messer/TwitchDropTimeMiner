@@ -20,6 +20,7 @@ log.txt
 /lock.file
 settings.json
 /state.json
+/claimed.json
 /frontend/build
 node_modules
 /lang/English.json
@@ -40,6 +41,7 @@ node_modules
 coverage.json
 .worktrees/
 
-# Accounts, see docs/multiple-accounts.md
+# Accounts, see docs/multiple-accounts.md and docs/docker.md
+/.env
 /accounts.json
 /accounts/

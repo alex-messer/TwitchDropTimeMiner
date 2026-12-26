@@ -233,6 +233,7 @@ if __name__ == "__main__":
     try:
         if not success:
             # already running - exit
+            print(f"The miner is already running with this folder: {DATA_DIR}", file=sys.stderr)
             sys.exit(3)
 
         asyncio.run(main())
